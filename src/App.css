@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
 html,
 body,
 #root {
@@ -5,12 +7,24 @@ body,
   width: 100%;
 }
 
-* {
+html {
+  font-synthesis-weight: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-/* evita cualquier desborde accidental */
-html,
 body {
+  margin: 0;
   overflow-x: hidden;
+}
+
+img {
+  max-width: 100%;
 }

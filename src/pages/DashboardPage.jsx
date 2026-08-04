@@ -14,8 +14,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { Metrics, Vehicles } from "../api.js";
-import KpiCard from "../components/KpiCard.jsx";
+import { alpha } from "@mui/material/styles";
 import {
   BarChart,
   Bar,
@@ -29,6 +28,9 @@ import {
   Pie,
   Cell,
 } from "recharts";
+import { Metrics, Vehicles } from "../api.js";
+import KpiCard from "../components/KpiCard.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 
 const currency = (n) =>
   (n ?? 0).toLocaleString("es-CL", {
@@ -77,9 +79,7 @@ function SectionHeader({ title, subtitle, chipLabel, chipColor = "default" }) {
       sx={{ mb: 1.5 }}
     >
       <Box>
-        <Typography variant="h6" fontWeight={800}>
-          {title}
-        </Typography>
+        <Typography variant="h6">{title}</Typography>
         {subtitle ? (
           <Typography variant="body2" color="text.secondary">
             {subtitle}
@@ -93,10 +93,10 @@ function SectionHeader({ title, subtitle, chipLabel, chipColor = "default" }) {
 
 function KpiSkeleton() {
   return (
-    <Paper sx={{ p: 2, height: "100%" }}>
+    <Paper sx={{ p: 2, height: "100%", borderRadius: 3 }}>
       <Skeleton variant="text" width="45%" height={22} />
       <Skeleton variant="text" width="70%" height={42} sx={{ mt: 1 }} />
-      <Skeleton variant="rounded" width="100%" height={4} sx={{ mt: 2 }} />
+      <Skeleton variant="rounded" width="100%" height={18} sx={{ mt: 2 }} />
     </Paper>
   );
 }
@@ -203,7 +203,7 @@ export default function DashboardPage() {
   const filterSummary = useMemo(() => {
     const vehicleLabel = selectedVehicle
       ? `${selectedVehicle.patente ?? ""} ${selectedVehicle.name ?? ""}`.trim()
-      : "Todos los vehiculos";
+      : "Todos los vehículos";
     return `Mostrando ${formatDateLabel(startDate)} a ${formatDateLabel(
       endDate
     )} | ${vehicleLabel}`;
@@ -224,7 +224,7 @@ export default function DashboardPage() {
         subtitle: "Solo egresos operativos del periodo",
       },
       {
-        title: "Inversion total",
+        title: "Inversión total",
         value: currency(metrics?.totalInversionRange ?? 0),
         color: "#0ea5e9",
         subtitle: "Compra + gastos dentro del periodo",
@@ -249,11 +249,11 @@ export default function DashboardPage() {
         value: percent(roiPct),
         color: getTone(roiPct, "#06b6d4", "#ef4444"),
         valueColor: getValueTone(roiPct),
-        subtitle: "Retorno sobre la inversion",
-        helperText: "ROI = utilidad / inversion del periodo",
+        subtitle: "Retorno sobre la inversión",
+        helperText: "ROI = utilidad / inversión del periodo",
       },
       {
-        title: "Vehiculos vendidos",
+        title: "Vehículos vendidos",
         value: integer(soldCount),
         color: "#14b8a6",
         subtitle: "Unidades vendidas en el rango",
@@ -265,8 +265,8 @@ export default function DashboardPage() {
         subtitle: "Promedio por venta cerrada",
       },
       {
-        title: "Dias promedio venta",
-        value: `${integer(metrics?.avgDaysToSell ?? 0)} dias`,
+        title: "Días promedio venta",
+        value: `${integer(metrics?.avgDaysToSell ?? 0)} días`,
         color: "#6366f1",
         subtitle: "Tiempo medio entre compra y venta",
       },
@@ -277,20 +277,20 @@ export default function DashboardPage() {
   const historicalCards = useMemo(
     () => [
       {
-        title: "Utilidad historica",
+        title: "Utilidad histórica",
         value: currency(historicalMetrics?.totalProfit ?? 0),
         color: getTone(historicalMetrics?.totalProfit ?? 0, "#a855f7", "#ef4444"),
         valueColor: getValueTone(historicalMetrics?.totalProfit ?? 0),
         subtitle: "Sin filtro de fecha",
       },
       {
-        title: "Gasto op. historico",
+        title: "Gasto op. histórico",
         value: currency(historicalMetrics?.totalOpExpenses ?? 0),
         color: "#dc2626",
         subtitle: "Acumulado operativo",
       },
       {
-        title: "Inversion global",
+        title: "Inversión global",
         value: currency(historicalMetrics?.totalInversionGlobal ?? 0),
         color: "#3b82f6",
         subtitle: "Capital total invertido",
@@ -299,11 +299,11 @@ export default function DashboardPage() {
     [historicalMetrics]
   );
 
-  const barHeight = isMobile ? 340 : 400;
-  const pieHeight = isMobile ? 320 : 380;
+  const barHeight = isMobile ? 340 : 392;
+  const pieHeight = isMobile ? 320 : 372;
   const barMargin = isMobile
     ? { top: 8, right: 8, bottom: 48, left: 0 }
-    : { top: 16, right: 16, bottom: 24, left: 8 };
+    : { top: 16, right: 16, bottom: 18, left: 0 };
 
   const shorten = (s = "", max = 14) =>
     s.length <= max ? s : `${s.slice(0, max - 1).trim()}...`;
@@ -321,164 +321,164 @@ export default function DashboardPage() {
 
   const COLORS = ["#22C55E", "#EF4444", "#3B82F6", "#F59E0B", "#8B5CF6", "#06B6D4"];
 
-  return (
-    <Box sx={{ width: "100%", maxWidth: "100%", overflowX: "hidden", minWidth: 0 }}>
-      <Typography variant="h5" fontWeight={800} sx={{ mb: 2 }}>
-        Dashboard
-      </Typography>
+  const primaryActions = (
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ width: "100%" }}>
+      <Button
+        variant="contained"
+        onClick={() =>
+          fetchMetrics({
+            startDate,
+            endDate,
+            vehicleId: selectedVehicle?._id || undefined,
+          })
+        }
+        sx={{ width: { xs: "100%", sm: "auto" } }}
+      >
+        Aplicar filtros
+      </Button>
+      <Button
+        variant="outlined"
+        onClick={resetFilters}
+        sx={{ width: { xs: "100%", sm: "auto" } }}
+      >
+        Limpiar
+      </Button>
+    </Stack>
+  );
 
-      <Paper sx={{ p: { xs: 2, md: 2.5 }, mb: 2, width: "100%", maxWidth: "100%" }}>
+  return (
+    <Box sx={{ width: "100%", minWidth: 0 }}>
+      <PageHeader
+        eyebrow="Visión general"
+        title="Dashboard financiero"
+        description="Monitorea resultados del período, contrasta el histórico y revisa el desempeño por vehículo desde una sola vista."
+        chip="Actualizado con filtros"
+      />
+
+      <Paper sx={{ p: { xs: 2, md: 2.5 }, mb: 3, borderRadius: 3 }}>
         <Stack spacing={2}>
           <Stack
-            direction={{ xs: "column", md: "row" }}
+            direction={{ xs: "column", lg: "row" }}
             spacing={2}
-            alignItems={{ xs: "stretch", md: "center" }}
-            sx={{ "& > *": { flex: { md: 1 } } }}
+            justifyContent="space-between"
+            alignItems={{ xs: "flex-start", lg: "center" }}
           >
-            <TextField
-              type="date"
-              size="small"
-              label="Desde"
-              InputLabelProps={{ shrink: true }}
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              fullWidth
-            />
-
-            <TextField
-              type="date"
-              size="small"
-              label="Hasta"
-              InputLabelProps={{ shrink: true }}
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              fullWidth
-            />
-
-            <Autocomplete
-              options={vehicleOptions}
-              value={selectedVehicle}
-              onChange={(_, v) => setSelectedVehicle(v)}
-              getOptionKey={(o) => o._id}
-              getOptionLabel={(o) =>
-                o ? `${o.patente ?? ""} ${o.name ?? ""}`.trim() : ""
-              }
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  size="small"
-                  label="Vehiculo (Nombre/Patente)"
-                  placeholder="Escribe para filtrar"
-                  fullWidth
-                />
-              )}
-              clearOnEscape
-              sx={{ width: "100%" }}
-            />
+            <Box>
+              <Typography variant="h6">Filtros de análisis</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Acota el período y, si hace falta, revisa una unidad específica.
+              </Typography>
+            </Box>
+            {primaryActions}
           </Stack>
 
-          <Stack
-            direction={{ xs: "column", md: "row" }}
-            spacing={2}
-            justifyContent="flex-end"
-            sx={{ width: "100%" }}
-          >
-            <Button
-              variant="contained"
-              onClick={() =>
-                fetchMetrics({
-                  startDate,
-                  endDate,
-                  vehicleId: selectedVehicle?._id || undefined,
-                })
-              }
-              sx={{ width: { xs: "100%", md: "auto" }, py: { xs: 1.25, md: 1 } }}
-            >
-              Aplicar filtros
-            </Button>
+          <Grid container spacing={1.5}>
+            <Grid item xs={12} md={4}>
+              <TextField
+                type="date"
+                label="Desde"
+                InputLabelProps={{ shrink: true }}
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                fullWidth
+              />
+            </Grid>
+            <Grid item xs={12} md={4}>
+              <TextField
+                type="date"
+                label="Hasta"
+                InputLabelProps={{ shrink: true }}
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                fullWidth
+              />
+            </Grid>
+            <Grid item xs={12} md={4}>
+              <Autocomplete
+                options={vehicleOptions}
+                value={selectedVehicle}
+                onChange={(_, v) => setSelectedVehicle(v)}
+                getOptionKey={(o) => o._id}
+                getOptionLabel={(o) =>
+                  o ? `${o.patente ?? ""} ${o.name ?? ""}`.trim() : ""
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Vehículo"
+                    placeholder="Escribe para filtrar"
+                    fullWidth
+                  />
+                )}
+                clearOnEscape
+                sx={{ width: "100%" }}
+              />
+            </Grid>
+          </Grid>
 
-            <Button
-              variant="outlined"
-              onClick={resetFilters}
-              sx={{ width: { xs: "100%", md: "auto" } }}
-            >
-              Limpiar
-            </Button>
-          </Stack>
-
-          <Alert
-            severity="info"
-            variant="outlined"
-            sx={{ width: "100%", overflowWrap: "anywhere" }}
-          >
+          <Alert severity="info" variant="outlined" sx={{ overflowWrap: "anywhere" }}>
             {filterSummary}
           </Alert>
         </Stack>
       </Paper>
 
       <SectionHeader
-        title="Periodo"
-        subtitle="Metricas del rango aplicado para tomar decisiones rapidas."
+        title="Período"
+        subtitle="Indicadores del rango aplicado para entender resultado, rentabilidad y velocidad de venta."
         chipLabel="Rango activo"
         chipColor="primary"
       />
 
-      <Grid container spacing={2} sx={{ mb: 3, width: "100%", m: 0 }}>
+      <Grid container spacing={1.75} sx={{ mb: 3 }}>
         {loading
           ? Array.from({ length: 9 }).map((_, index) => (
-              <Grid item xs={12} sm={6} md={4} lg={3} key={`range-skeleton-${index}`}>
+              <Grid item xs={12} sm={6} md={4} xl={3} key={`range-skeleton-${index}`}>
                 <KpiSkeleton />
               </Grid>
             ))
           : rangeCards.map((card) => (
-              <Grid item xs={12} sm={6} md={4} lg={3} key={card.title}>
+              <Grid item xs={12} sm={6} md={4} xl={3} key={card.title}>
                 <KpiCard {...card} />
               </Grid>
             ))}
       </Grid>
 
       <SectionHeader
-        title="Historico"
-        subtitle="Valores acumulados sin fecha para contrastar el periodo actual."
+        title="Histórico"
+        subtitle="Acumulado sin filtro de fechas para comparar el período actual contra el total del negocio."
         chipLabel="Sin fecha"
         chipColor="secondary"
       />
 
-      <Grid container spacing={2} sx={{ mb: 3, width: "100%", m: 0 }}>
+      <Grid container spacing={1.75} sx={{ mb: 3 }}>
         {loading
           ? Array.from({ length: 3 }).map((_, index) => (
-              <Grid
-                item
-                xs={12}
-                sm={6}
-                md={4}
-                lg={3}
-                key={`history-skeleton-${index}`}
-              >
+              <Grid item xs={12} sm={6} md={4} key={`history-skeleton-${index}`}>
                 <KpiSkeleton />
               </Grid>
             ))
           : historicalCards.map((card) => (
-              <Grid item xs={12} sm={6} md={4} lg={3} key={card.title}>
+              <Grid item xs={12} sm={6} md={4} key={card.title}>
                 <KpiCard {...card} />
               </Grid>
             ))}
       </Grid>
 
-      <Grid container spacing={2} sx={{ width: "100%", m: 0 }}>
-        <Grid item xs={12} lg={8}>
-          <Paper sx={{ p: { xs: 1.5, sm: 2, md: 2.5 }, height: "100%", width: "100%", minWidth: 0 }}>
+      <Grid container spacing={2}>
+        <Grid item xs={12} xl={8}>
+          <Paper sx={{ p: { xs: 1.5, sm: 2, md: 2.5 }, height: "100%", borderRadius: 3 }}>
             <SectionHeader
-              title="Comparativa por vehiculo"
-              subtitle="Lectura rapida de inversion, gasto, ingreso y utilidad por unidad."
+              title="Comparativa por vehículo"
+              subtitle="Lectura compacta de inversión, gasto, ingreso y utilidad por unidad."
             />
 
             <Box
               sx={{
                 width: "100%",
-                overflowX: { xs: "auto", sm: "auto", md: "visible" },
+                overflowX: { xs: "auto", md: "visible" },
                 overflowY: "hidden",
                 WebkitOverflowScrolling: "touch",
+                borderRadius: 2,
               }}
             >
               <Box
@@ -491,51 +491,27 @@ export default function DashboardPage() {
                   <BarChart
                     data={byVehicle}
                     margin={barMargin}
-                    barCategoryGap={isMobile ? "18%" : "10%"}
+                    barCategoryGap={isMobile ? "18%" : "12%"}
                   >
-                    <CartesianGrid strokeDasharray="3 3" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={alpha(theme.palette.text.primary, 0.12)} />
                     <XAxis
                       dataKey="name"
                       tick={xTickProps}
                       tickLine={false}
+                      axisLine={false}
                       interval={0}
                       angle={isMobile ? -30 : 0}
                       textAnchor={isMobile ? "end" : "middle"}
                       height={isMobile ? 44 : 24}
                       tickFormatter={(v) => shorten(String(v), isMobile ? 14 : 24)}
                     />
-                    <YAxis tick={yTickProps} width={isMobile ? 48 : 56} />
+                    <YAxis tick={yTickProps} width={isMobile ? 48 : 56} tickLine={false} axisLine={false} />
                     <Tooltip formatter={(v, k) => [currency(v), k]} />
-                    <Legend
-                      wrapperStyle={{
-                        fontSize: isMobile ? 11 : 12,
-                        paddingTop: 18,
-                      }}
-                    />
-                    <Bar
-                      dataKey="Inversion (rango)"
-                      fill="#3B82F6"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={isMobile ? 30 : 42}
-                    />
-                    <Bar
-                      dataKey="Gastos"
-                      fill="#EF4444"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={isMobile ? 30 : 42}
-                    />
-                    <Bar
-                      dataKey="Ingresos"
-                      fill="#22C55E"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={isMobile ? 30 : 42}
-                    />
-                    <Bar
-                      dataKey="Utilidad"
-                      fill="#F59E0B"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={isMobile ? 30 : 42}
-                    />
+                    <Legend wrapperStyle={{ fontSize: isMobile ? 11 : 12, paddingTop: 18 }} />
+                    <Bar dataKey="Inversion (rango)" fill="#3B82F6" radius={[5, 5, 0, 0]} maxBarSize={isMobile ? 30 : 38} />
+                    <Bar dataKey="Gastos" fill="#EF4444" radius={[5, 5, 0, 0]} maxBarSize={isMobile ? 30 : 38} />
+                    <Bar dataKey="Ingresos" fill="#22C55E" radius={[5, 5, 0, 0]} maxBarSize={isMobile ? 30 : 38} />
+                    <Bar dataKey="Utilidad" fill="#F59E0B" radius={[5, 5, 0, 0]} maxBarSize={isMobile ? 30 : 38} />
                   </BarChart>
                 </ResponsiveContainer>
               </Box>
@@ -543,11 +519,11 @@ export default function DashboardPage() {
           </Paper>
         </Grid>
 
-        <Grid item xs={12} lg={4}>
-          <Paper sx={{ p: { xs: 1.5, sm: 2, md: 2.5 }, height: "100%", width: "100%", minWidth: 0 }}>
+        <Grid item xs={12} xl={4}>
+          <Paper sx={{ p: { xs: 1.5, sm: 2, md: 2.5 }, height: "100%", borderRadius: 3 }}>
             <SectionHeader
               title="Ingresos vs gastos"
-              subtitle="Peso relativo del resultado del periodo."
+              subtitle="Proporción visual del resultado del período."
             />
 
             <Box sx={{ height: pieHeight }}>

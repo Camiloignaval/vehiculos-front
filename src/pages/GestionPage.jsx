@@ -18,11 +18,13 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
 import { CheckCircle } from "@mui/icons-material";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
 import { Vehicles, Expenses } from "../api.js";
 import { formatAny_esCL, todayLocalYMD } from "../helpers/index.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 const currency = (n) =>
   (n ?? 0).toLocaleString("es-CL", {
@@ -42,11 +44,11 @@ function Thumb({ src, alt }) {
       sx={{
         width: "100%",
         height: 180,
-        borderRadius: 2,
+        borderRadius: 2.5,
         overflow: "hidden",
         mt: 1,
         mb: 1.5,
-        bgcolor: "rgba(255,255,255,0.04)",
+        bgcolor: "action.hover",
         border: "1px solid",
         borderColor: "divider",
       }}
@@ -64,11 +66,7 @@ function Thumb({ src, alt }) {
           }}
         />
       ) : (
-        <Stack
-          alignItems="center"
-          justifyContent="center"
-          sx={{ width: "100%", height: "100%" }}
-        >
+        <Stack alignItems="center" justifyContent="center" sx={{ width: "100%", height: "100%" }}>
           <Typography variant="body2" color="text.secondary">
             Sin imagen
           </Typography>
@@ -88,9 +86,7 @@ function SectionTitle({ title, subtitle, chip }) {
       sx={{ mb: 2 }}
     >
       <Box>
-        <Typography variant="h6" fontWeight={800}>
-          {title}
-        </Typography>
+        <Typography variant="h6">{title}</Typography>
         {subtitle ? (
           <Typography variant="body2" color="text.secondary">
             {subtitle}
@@ -108,14 +104,16 @@ function SummaryCard({ title, value, color, subtitle }) {
       sx={{
         p: 2,
         height: "100%",
-        borderTop: `4px solid ${color}`,
-        borderRadius: 2,
+        borderRadius: 3,
+        position: "relative",
+        overflow: "hidden",
       }}
     >
-      <Typography variant="body2" color="text.secondary">
+      <Box sx={{ position: "absolute", insetInline: 0, top: 0, height: 3, bgcolor: color }} />
+      <Typography variant="body2" color="text.secondary" fontWeight={700}>
         {title}
       </Typography>
-      <Typography variant="h5" fontWeight={800} sx={{ mt: 0.5 }}>
+      <Typography variant="h5" sx={{ mt: 0.5 }}>
         {value}
       </Typography>
       {subtitle ? (
@@ -147,7 +145,7 @@ function SearchField({ value, onChange, placeholder, onClear }) {
           </InputAdornment>
         ) : null,
       }}
-      sx={{ width: { xs: "100%", md: 360 } }}
+      sx={{ width: { xs: "100%", lg: 320 } }}
     />
   );
 }
@@ -173,6 +171,8 @@ export default function GestionPage() {
 
   const [qActivos, setQActivos] = useState("");
   const [qVendidos, setQVendidos] = useState("");
+
+  const theme = useTheme();
 
   const loadVehicles = async () => {
     const vs = await Vehicles.list(true);
@@ -318,29 +318,32 @@ export default function GestionPage() {
   );
 
   return (
-    <Container sx={{ py: 3 }}>
-      <Typography variant="h5" fontWeight={800} mb={2}>
-        Gestion de vehiculos y gastos
-      </Typography>
+    <Container maxWidth={false} disableGutters sx={{ py: { xs: 0, md: 0 } }}>
+      <PageHeader
+        eyebrow="Operación diaria"
+        title="Gestión de vehículos y gastos"
+        description="Registra unidades, carga gastos operativos y marca ventas desde una vista más clara, compacta y fácil de recorrer."
+        chip="Flujo activo"
+      />
 
-      <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid item xs={12} sm={6} md={3}>
+      <Grid container spacing={1.75} sx={{ mb: 3 }}>
+        <Grid item xs={12} sm={6} xl={3}>
           <SummaryCard
             title="Activos"
             value={integer(activosSorted.length)}
             color="#38bdf8"
-            subtitle="Vehiculos disponibles"
+            subtitle="Vehículos disponibles"
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} xl={3}>
           <SummaryCard
             title="Vendidos"
             value={integer(vendidosSorted.length)}
             color="#22c55e"
-            subtitle="Vehiculos cerrados"
+            subtitle="Vehículos cerrados"
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} xl={3}>
           <SummaryCard
             title="Gasto operativo"
             value={currency(totalOperativo)}
@@ -348,38 +351,27 @@ export default function GestionPage() {
             subtitle="Acumulado registrado"
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} xl={3}>
           <SummaryCard
             title="Seleccionado"
-            value={
-              selectedVehicle
-                ? `${selectedVehicle.patente}`
-                : "Sin vehiculo"
-            }
+            value={selectedVehicle ? `${selectedVehicle.patente}` : "Sin vehículo"}
             color="#a855f7"
-            subtitle={
-              selectedVehicle ? selectedVehicle.name : "Elige un activo para gastos"
-            }
+            subtitle={selectedVehicle ? selectedVehicle.name : "Elige un activo para gastos"}
           />
         </Grid>
       </Grid>
 
-      <Grid container spacing={2}>
-        <Grid item xs={12} md={6}>
-          <Card
-            sx={{
-              borderTop: "4px solid #3B82F6",
-              borderRadius: 2,
-              height: "100%",
-            }}
-          >
-            <CardContent>
+      <Grid container spacing={2} sx={{ mb: 2 }}>
+        <Grid item xs={12} xl={5}>
+          <Card sx={{ borderRadius: 3, height: "100%", overflow: "hidden" }}>
+            <Box sx={{ height: 3, bgcolor: "#3B82F6" }} />
+            <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
               <SectionTitle
-                title="Nuevo vehiculo"
+                title="Nuevo vehículo"
                 subtitle="Carga los datos base y, si quieres, agrega una imagen."
               />
 
-              <Grid container spacing={2}>
+              <Grid container spacing={1.5}>
                 <Grid item xs={12}>
                   <TextField
                     label="Nombre"
@@ -416,63 +408,78 @@ export default function GestionPage() {
                 </Grid>
 
                 <Grid item xs={12}>
-                  <Stack spacing={1}>
-                    <Stack
-                      direction={{ xs: "column", sm: "row" }}
-                      spacing={1.5}
-                      alignItems={{ xs: "stretch", sm: "center" }}
-                    >
-                      <Button component="label" variant="outlined">
-                        {vImage ? "Cambiar imagen" : "Subir imagen"}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          hidden
-                          onChange={(e) => {
-                            const file = e.target.files?.[0] || null;
-                            setVImage(file);
-                          }}
-                        />
-                      </Button>
-                      {vImage ? (
-                        <Chip label={vImage.name} size="small" color="info" variant="outlined" />
-                      ) : (
-                        <Typography variant="caption" color="text.secondary">
-                          Formato libre. Recomendado: imagen horizontal.
-                        </Typography>
-                      )}
-                    </Stack>
-
-                    {vImage ? (
-                      <Box
-                        sx={{
-                          mt: 0.5,
-                          width: "100%",
-                          height: 190,
-                          borderRadius: 2,
-                          overflow: "hidden",
-                          border: "1px solid",
-                          borderColor: "divider",
-                        }}
+                  <Paper
+                    variant="outlined"
+                    sx={{
+                      p: 1.5,
+                      borderRadius: 2.5,
+                      bgcolor:
+                        theme.palette.mode === "dark"
+                          ? alpha("#FFFFFF", 0.02)
+                          : alpha("#0F172A", 0.015),
+                    }}
+                  >
+                    <Stack spacing={1}>
+                      <Stack
+                        direction={{ xs: "column", sm: "row" }}
+                        spacing={1.5}
+                        alignItems={{ xs: "stretch", sm: "center" }}
+                        justifyContent="space-between"
                       >
+                        <Stack spacing={0.5}>
+                          <Typography variant="body2" fontWeight={700}>
+                            Imagen del vehículo
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            Formato libre. Recomendado: imagen horizontal.
+                          </Typography>
+                        </Stack>
+                        <Button component="label" variant="outlined">
+                          {vImage ? "Cambiar imagen" : "Subir imagen"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            hidden
+                            onChange={(e) => {
+                              const file = e.target.files?.[0] || null;
+                              setVImage(file);
+                            }}
+                          />
+                        </Button>
+                      </Stack>
+
+                      {vImage ? <Chip label={vImage.name} size="small" color="info" variant="outlined" /> : null}
+
+                      {vImage ? (
                         <Box
-                          component="img"
-                          src={URL.createObjectURL(vImage)}
-                          alt="Vista previa"
                           sx={{
                             width: "100%",
-                            height: "100%",
-                            objectFit: "cover",
+                            height: 190,
+                            borderRadius: 2.5,
+                            overflow: "hidden",
+                            border: "1px solid",
+                            borderColor: "divider",
                           }}
-                        />
-                      </Box>
-                    ) : null}
-                  </Stack>
+                        >
+                          <Box
+                            component="img"
+                            src={URL.createObjectURL(vImage)}
+                            alt="Vista previa"
+                            sx={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                            }}
+                          />
+                        </Box>
+                      ) : null}
+                    </Stack>
+                  </Paper>
                 </Grid>
 
                 <Grid item xs={12}>
                   <Button variant="contained" onClick={handleAddVehicle}>
-                    Agregar vehiculo
+                    Agregar vehículo
                   </Button>
                 </Grid>
               </Grid>
@@ -480,18 +487,13 @@ export default function GestionPage() {
           </Card>
         </Grid>
 
-        <Grid item xs={12} md={6}>
-          <Card
-            sx={{
-              borderTop: "4px solid #22C55E",
-              borderRadius: 2,
-              height: "100%",
-            }}
-          >
-            <CardContent>
+        <Grid item xs={12} xl={7}>
+          <Card sx={{ borderRadius: 3, height: "100%", overflow: "hidden" }}>
+            <Box sx={{ height: 3, bgcolor: "#22C55E" }} />
+            <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
               <SectionTitle
                 title="Registrar gasto"
-                subtitle="Carga egresos sobre un vehiculo activo."
+                subtitle="Carga egresos sobre un vehículo activo."
                 chip={
                   selectedVehicle ? (
                     <Chip
@@ -506,23 +508,23 @@ export default function GestionPage() {
 
               {noActivos ? (
                 <Alert severity="warning" sx={{ mb: 2 }}>
-                  No hay vehiculos activos. Agrega uno nuevo o revisa tus ventas.
+                  No hay vehículos activos. Agrega uno nuevo o revisa tus ventas.
                 </Alert>
               ) : null}
 
-              <Grid container spacing={2}>
+              <Grid container spacing={1.5}>
                 <Grid item xs={12}>
                   <TextField
                     select
-                    label={noActivos ? "No hay vehiculos activos" : "Vehiculo"}
+                    label={noActivos ? "No hay vehículos activos" : "Vehículo"}
                     fullWidth
                     value={vehicleId}
                     onChange={(e) => setVehicleId(e.target.value)}
                     disabled={noActivos}
                     helperText={
                       noActivos
-                        ? "Agrega un vehiculo para registrar gastos."
-                        : "Solo se muestran vehiculos activos."
+                        ? "Agrega un vehículo para registrar gastos."
+                        : "Solo se muestran vehículos activos."
                     }
                   >
                     {activosSorted.map((v) => (
@@ -532,7 +534,7 @@ export default function GestionPage() {
                     ))}
                   </TextField>
                 </Grid>
-                <Grid item xs={12} sm={4}>
+                <Grid item xs={12} md={4}>
                   <TextField
                     type="date"
                     label="Fecha"
@@ -543,7 +545,7 @@ export default function GestionPage() {
                     disabled={noActivos}
                   />
                 </Grid>
-                <Grid item xs={12} sm={4}>
+                <Grid item xs={12} md={4}>
                   <TextField
                     label="Concepto"
                     fullWidth
@@ -552,7 +554,7 @@ export default function GestionPage() {
                     disabled={noActivos}
                   />
                 </Grid>
-                <Grid item xs={12} sm={4}>
+                <Grid item xs={12} md={4}>
                   <TextField
                     label="Monto"
                     fullWidth
@@ -573,25 +575,34 @@ export default function GestionPage() {
                 </Grid>
               </Grid>
 
-              <Divider sx={{ my: 2 }} />
+              <Divider sx={{ my: 2.5 }} />
 
               <SectionTitle
-                title="Gastos del vehiculo seleccionado"
-                subtitle="Ultimos movimientos del activo actual."
+                title="Gastos del vehículo seleccionado"
+                subtitle="Últimos movimientos del activo actual."
               />
 
-              <Stack spacing={1} sx={{ maxHeight: 200, overflowY: "auto", pr: 0.5 }}>
+              <Stack spacing={1} sx={{ maxHeight: 228, overflowY: "auto", pr: 0.25 }}>
                 {expenses.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">
-                    No hay gastos registrados para este vehiculo.
-                  </Typography>
+                  <Paper
+                    variant="outlined"
+                    sx={{
+                      p: 2,
+                      borderRadius: 2.5,
+                      textAlign: "center",
+                      bgcolor:
+                        theme.palette.mode === "dark"
+                          ? alpha("#FFFFFF", 0.02)
+                          : alpha("#0F172A", 0.015),
+                    }}
+                  >
+                    <Typography variant="body2" color="text.secondary">
+                      No hay gastos registrados para este vehículo.
+                    </Typography>
+                  </Paper>
                 ) : (
                   expenses.map((g) => (
-                    <Paper
-                      key={g._id}
-                      variant="outlined"
-                      sx={{ p: 1.25, borderRadius: 2 }}
-                    >
+                    <Paper key={g._id} variant="outlined" sx={{ p: 1.25, borderRadius: 2.5 }}>
                       <Stack
                         direction={{ xs: "column", sm: "row" }}
                         spacing={0.75}
@@ -611,25 +622,28 @@ export default function GestionPage() {
             </CardContent>
           </Card>
         </Grid>
+      </Grid>
 
+      <Grid container spacing={2}>
         <Grid item xs={12}>
-          <Card sx={{ borderTop: "4px solid #3B82F6", borderRadius: 2 }}>
-            <CardContent>
+          <Card sx={{ borderRadius: 3, overflow: "hidden" }}>
+            <Box sx={{ height: 3, bgcolor: "#3B82F6" }} />
+            <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
               <SectionTitle
-                title="Vehiculos activos"
-                subtitle="Controla inversion, gastos y marca ventas pendientes."
+                title="Vehículos activos"
+                subtitle="Controla inversión, gastos y marca ventas pendientes."
                 chip={<Chip label={`${integer(activosFiltrados.length)} visibles`} size="small" color="info" />}
               />
 
               <Stack
-                direction={{ xs: "column", md: "row" }}
-                alignItems={{ xs: "stretch", md: "center" }}
+                direction={{ xs: "column", xl: "row" }}
+                alignItems={{ xs: "stretch", xl: "center" }}
                 justifyContent="space-between"
                 sx={{ mb: 2 }}
-                spacing={2}
+                spacing={1.5}
               >
                 <Alert severity="info" variant="outlined" sx={{ flex: 1 }}>
-                  Busca por patente o nombre para encontrar rapido un vehiculo.
+                  Busca por patente o nombre para encontrar rápido un vehículo.
                 </Alert>
                 <SearchField
                   placeholder="Buscar por patente o nombre"
@@ -639,12 +653,14 @@ export default function GestionPage() {
                 />
               </Stack>
 
-              <Grid container spacing={2} alignItems="stretch">
+              <Grid container spacing={1.75} alignItems="stretch">
                 {activosFiltrados.length === 0 ? (
                   <Grid item xs={12}>
-                    <Typography variant="body2" color="text.secondary">
-                      No hay vehiculos activos que coincidan.
-                    </Typography>
+                    <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2.5, textAlign: "center" }}>
+                      <Typography variant="body2" color="text.secondary">
+                        No hay vehículos activos que coincidan.
+                      </Typography>
+                    </Paper>
                   </Grid>
                 ) : null}
 
@@ -654,41 +670,54 @@ export default function GestionPage() {
 
                   return (
                     <Grid key={v._id} item xs={12} md={6} xl={4}>
-                      <Card variant="outlined" sx={{ p: 2, borderRadius: 2, height: "100%" }}>
-                        <Stack
-                          direction="row"
-                          alignItems="center"
-                          justifyContent="space-between"
-                          spacing={1}
-                        >
-                          <Typography fontWeight={700}>
-                            {v.patente} - {v.name}
-                          </Typography>
+                      <Card variant="outlined" sx={{ p: 2, borderRadius: 3, height: "100%" }}>
+                        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography fontWeight={700}>
+                              {v.patente} - {v.name}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              Disponible para operación y cierre
+                            </Typography>
+                          </Box>
                           <Chip label="Activo" color="info" size="small" />
                         </Stack>
 
                         <Thumb src={v.imageUrl} alt={`${v.patente} ${v.name}`} />
 
-                        <Stack spacing={0.75} sx={{ mb: 1.5 }}>
-                          <Typography variant="body2" color="text.secondary">
-                            Compra: {formatAny_esCL(v.purchaseDate)} - {currency(v.purchasePrice)}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Gastos operativos: {currency(opTotal)}
-                          </Typography>
-                          <Typography variant="body2" fontWeight={700}>
-                            Total invertido: {currency(totalInversion)}
-                          </Typography>
+                        <Stack spacing={1} sx={{ mb: 1.5 }}>
+                          <Paper
+                            variant="outlined"
+                            sx={{
+                              p: 1.25,
+                              borderRadius: 2.5,
+                              bgcolor:
+                                theme.palette.mode === "dark"
+                                  ? alpha("#FFFFFF", 0.02)
+                                  : alpha("#0F172A", 0.015),
+                            }}
+                          >
+                            <Stack spacing={0.75}>
+                              <Typography variant="body2" color="text.secondary">
+                                Compra: {formatAny_esCL(v.purchaseDate)} - {currency(v.purchasePrice)}
+                              </Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                Gastos operativos: {currency(opTotal)}
+                              </Typography>
+                              <Typography variant="body2" fontWeight={700}>
+                                Total invertido: {currency(totalInversion)}
+                              </Typography>
+                            </Stack>
+                          </Paper>
                         </Stack>
 
-                        <Divider sx={{ my: 1.5 }} />
+                        <Divider sx={{ my: 1.25 }} />
 
                         <Grid container spacing={1.25}>
                           <Grid item xs={12} sm={6}>
                             <TextField
                               label="Fecha venta"
                               type="date"
-                              size="small"
                               fullWidth
                               InputLabelProps={{ shrink: true }}
                               value={sellDateById[v._id] ?? ""}
@@ -703,7 +732,6 @@ export default function GestionPage() {
                           <Grid item xs={12} sm={6}>
                             <TextField
                               label="Precio venta"
-                              size="small"
                               fullWidth
                               value={sellPriceById[v._id] ?? ""}
                               onChange={(e) =>
@@ -739,26 +767,21 @@ export default function GestionPage() {
         </Grid>
 
         <Grid item xs={12}>
-          <Card sx={{ borderTop: "4px solid #16a34a", borderRadius: 2 }}>
-            <CardContent>
+          <Card sx={{ borderRadius: 3, overflow: "hidden" }}>
+            <Box sx={{ height: 3, bgcolor: "#16a34a" }} />
+            <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
               <SectionTitle
-                title="Vehiculos vendidos"
+                title="Vehículos vendidos"
                 subtitle="Consulta resultado final y utilidad por unidad."
-                chip={
-                  <Chip
-                    label={`${integer(vendidosFiltrados.length)} visibles`}
-                    size="small"
-                    color="success"
-                  />
-                }
+                chip={<Chip label={`${integer(vendidosFiltrados.length)} visibles`} size="small" color="success" />}
               />
 
               <Stack
-                direction={{ xs: "column", md: "row" }}
-                alignItems={{ xs: "stretch", md: "center" }}
+                direction={{ xs: "column", xl: "row" }}
+                alignItems={{ xs: "stretch", xl: "center" }}
                 justifyContent="space-between"
                 sx={{ mb: 2 }}
-                spacing={2}
+                spacing={1.5}
               >
                 <Alert severity="success" variant="outlined" sx={{ flex: 1 }}>
                   Revisa utilidad final considerando compra y gastos operativos.
@@ -771,12 +794,14 @@ export default function GestionPage() {
                 />
               </Stack>
 
-              <Grid container spacing={2} alignItems="stretch">
+              <Grid container spacing={1.75} alignItems="stretch">
                 {vendidosFiltrados.length === 0 ? (
                   <Grid item xs={12}>
-                    <Typography variant="body2" color="text.secondary">
-                      No hay vendidos que coincidan.
-                    </Typography>
+                    <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2.5, textAlign: "center" }}>
+                      <Typography variant="body2" color="text.secondary">
+                        No hay vendidos que coincidan.
+                      </Typography>
+                    </Paper>
                   </Grid>
                 ) : null}
 
@@ -788,32 +813,44 @@ export default function GestionPage() {
 
                   return (
                     <Grid key={v._id} item xs={12} md={6} xl={4}>
-                      <Card variant="outlined" sx={{ p: 2, borderRadius: 2, height: "100%" }}>
-                        <Stack
-                          direction="row"
-                          alignItems="center"
-                          justifyContent="space-between"
-                          spacing={1}
-                        >
-                          <Typography fontWeight={700}>
-                            {v.patente} - {v.name}
-                          </Typography>
+                      <Card variant="outlined" sx={{ p: 2, borderRadius: 3, height: "100%" }}>
+                        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography fontWeight={700}>
+                              {v.patente} - {v.name}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              Venta cerrada
+                            </Typography>
+                          </Box>
                           <Chip label="Vendido" color="success" size="small" />
                         </Stack>
 
                         <Thumb src={v.imageUrl} alt={`${v.patente} ${v.name}`} />
 
-                        <Stack spacing={0.75}>
-                          <Typography variant="body2" color="text.secondary">
-                            Compra: {formatAny_esCL(v.purchaseDate)} - {currency(v.purchasePrice)}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Venta: {formatAny_esCL(v.soldDate)} - {currency(v.soldPrice)}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Gasto operativo: {currency(opTotal)}
-                          </Typography>
-                        </Stack>
+                        <Paper
+                          variant="outlined"
+                          sx={{
+                            p: 1.25,
+                            borderRadius: 2.5,
+                            bgcolor:
+                              theme.palette.mode === "dark"
+                                ? alpha("#FFFFFF", 0.02)
+                                : alpha("#0F172A", 0.015),
+                          }}
+                        >
+                          <Stack spacing={0.75}>
+                            <Typography variant="body2" color="text.secondary">
+                              Compra: {formatAny_esCL(v.purchaseDate)} - {currency(v.purchasePrice)}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              Venta: {formatAny_esCL(v.soldDate)} - {currency(v.soldPrice)}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              Gasto operativo: {currency(opTotal)}
+                            </Typography>
+                          </Stack>
+                        </Paper>
 
                         <Divider sx={{ my: 1.25 }} />
 

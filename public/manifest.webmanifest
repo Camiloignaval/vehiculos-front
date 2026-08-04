@@ -1,0 +1,24 @@
+{
+  "name": "Operación Vehículos",
+  "short_name": "Vehículos",
+  "description": "Panel de gestión de vehículos, gastos y métricas comerciales.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#11161C",
+  "theme_color": "#0F5B6E",
+  "lang": "es-CL",
+  "icons": [
+    {
+      "src": "/icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/app-icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
