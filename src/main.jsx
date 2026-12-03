@@ -8,8 +8,20 @@ import { ColorModeContext, useColorMode } from "./theme.js";
 import { NotifyProvider } from "./components/Notify.jsx";
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  // Si ya había un service worker y entra uno nuevo (deploy), recarga una vez.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  });
+
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => null);
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((reg) => reg.update())
+      .catch(() => null);
   });
 } else if ("serviceWorker" in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {

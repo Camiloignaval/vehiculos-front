@@ -1,45 +1,61 @@
-const CACHE_NAME = "autos-front-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/app-icon.svg", "/icons/app-icon-maskable.svg"];
+// v2: HTML siempre desde la red (evita servir un index.html viejo tras un deploy).
+const CACHE_NAME = "autos-front-v2";
+const APP_SHELL = ["/manifest.webmanifest", "/icons/app-icon.svg", "/icons/app-icon-maskable.svg"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  if (!event.request.url.startsWith("http")) return;
+  const { request } = event;
+  if (request.method !== "GET") return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return; // API y CDNs: sin intervenir
 
-      return fetch(event.request)
+  // Navegación (HTML): red primero; caché solo si no hay conexión.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
         .then((response) => {
-          if (!response || response.status !== 200 || response.type !== "basic") {
-            return response;
-          }
-
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
           return response;
         })
-        .catch(() => caches.match("/"));
-    })
-  );
+        .catch(() => caches.match("/index.html"))
+    );
+    return;
+  }
+
+  // Assets con hash (/assets/*): inmutables, caché primero.
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then((response) => {
+            const type = response.headers.get("content-type") || "";
+            if (response.ok && !type.includes("text/html")) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+      )
+    );
+    return;
+  }
+
+  // Resto (iconos, manifest): red primero, caché como respaldo.
+  event.respondWith(fetch(request).catch(() => caches.match(request)));
 });
