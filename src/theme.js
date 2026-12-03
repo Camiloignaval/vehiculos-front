@@ -61,7 +61,7 @@ export function useColorMode() {
         mode,
         ...colors,
       },
-      shape: { borderRadius: 14 },
+      shape: { borderRadius: 6 },
       spacing: 8,
       typography: {
         fontFamily:

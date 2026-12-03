@@ -4,53 +4,62 @@ import {
   Box,
   Button,
   Card,
-  CardContent,
   Chip,
-  Container,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
   Grid,
   IconButton,
   InputAdornment,
   MenuItem,
   Paper,
+  Skeleton,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
-import { CheckCircle } from "@mui/icons-material";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
+import SellRoundedIcon from "@mui/icons-material/SellRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import DirectionsCarRoundedIcon from "@mui/icons-material/DirectionsCarRounded";
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
+import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceWalletRounded";
+import CloudUploadRoundedIcon from "@mui/icons-material/CloudUploadRounded";
+import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
+import ImageNotSupportedOutlinedIcon from "@mui/icons-material/ImageNotSupportedOutlined";
 import { Vehicles, Expenses } from "../api.js";
 import { formatAny_esCL, todayLocalYMD } from "../helpers/index.js";
+import { currency, integer, percent, daysBetween, errorMessage } from "../helpers/format.js";
 import PageHeader from "../components/PageHeader.jsx";
+import KpiCard from "../components/KpiCard.jsx";
+import MoneyField from "../components/MoneyField.jsx";
+import { useNotify } from "../components/Notify.jsx";
 
-const currency = (n) =>
-  (n ?? 0).toLocaleString("es-CL", {
-    style: "currency",
-    currency: "CLP",
-    maximumFractionDigits: 0,
-  });
+const STALE_DAYS = 60; // días en stock a partir de los cuales se destaca
 
-const integer = (n) =>
-  Math.round(n ?? 0).toLocaleString("es-CL", {
-    maximumFractionDigits: 0,
-  });
+/* ---------- piezas visuales ---------- */
 
-function Thumb({ src, alt }) {
+function Thumb({ src, alt, badge }) {
   return (
     <Box
       sx={{
+        position: "relative",
         width: "100%",
-        height: 180,
-        borderRadius: 2.5,
+        aspectRatio: "16 / 9",
         overflow: "hidden",
-        mt: 1,
-        mb: 1.5,
         bgcolor: "action.hover",
-        border: "1px solid",
-        borderColor: "divider",
       }}
     >
       {src ? (
@@ -58,819 +67,857 @@ function Thumb({ src, alt }) {
           component="img"
           src={src}
           alt={alt}
-          sx={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            display: "block",
-          }}
+          loading="lazy"
+          sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
         />
       ) : (
-        <Stack alignItems="center" justifyContent="center" sx={{ width: "100%", height: "100%" }}>
-          <Typography variant="body2" color="text.secondary">
-            Sin imagen
-          </Typography>
+        <Stack alignItems="center" justifyContent="center" spacing={0.5} sx={{ height: "100%", color: "text.disabled" }}>
+          <ImageNotSupportedOutlinedIcon />
+          <Typography variant="caption">Sin imagen</Typography>
         </Stack>
       )}
+      {badge ? <Box sx={{ position: "absolute", top: 10, left: 10 }}>{badge}</Box> : null}
     </Box>
   );
 }
 
-function SectionTitle({ title, subtitle, chip }) {
+function Row({ label, value, strong = false, color }) {
   return (
-    <Stack
-      direction={{ xs: "column", sm: "row" }}
-      spacing={1}
-      alignItems={{ xs: "flex-start", sm: "center" }}
-      justifyContent="space-between"
-      sx={{ mb: 2 }}
-    >
-      <Box>
-        <Typography variant="h6">{title}</Typography>
-        {subtitle ? (
-          <Typography variant="body2" color="text.secondary">
-            {subtitle}
-          </Typography>
-        ) : null}
-      </Box>
-      {chip || null}
+    <Stack direction="row" justifyContent="space-between" spacing={1}>
+      <Typography variant="body2" color="text.secondary">
+        {label}
+      </Typography>
+      <Typography
+        variant="body2"
+        fontWeight={strong ? 800 : 600}
+        color={color}
+        sx={{ fontVariantNumeric: "tabular-nums", textAlign: "right" }}
+      >
+        {value}
+      </Typography>
     </Stack>
   );
 }
 
-function SummaryCard({ title, value, color, subtitle }) {
+function EmptyState({ icon, title, text, action }) {
   return (
-    <Paper
-      sx={{
-        p: 2,
-        height: "100%",
-        borderRadius: 3,
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      <Box sx={{ position: "absolute", insetInline: 0, top: 0, height: 3, bgcolor: color }} />
-      <Typography variant="body2" color="text.secondary" fontWeight={700}>
-        {title}
-      </Typography>
-      <Typography variant="h5" sx={{ mt: 0.5 }}>
-        {value}
-      </Typography>
-      {subtitle ? (
-        <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75, display: "block" }}>
-          {subtitle}
+    <Paper variant="outlined" sx={{ p: { xs: 3, md: 5 }, borderRadius: 3, textAlign: "center", borderStyle: "dashed" }}>
+      <Box sx={{ color: "text.disabled", mb: 1, "& svg": { fontSize: 44 } }}>{icon}</Box>
+      <Typography fontWeight={700}>{title}</Typography>
+      {text ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          {text}
         </Typography>
       ) : null}
+      {action ? <Box sx={{ mt: 2 }}>{action}</Box> : null}
     </Paper>
   );
 }
 
-function SearchField({ value, onChange, placeholder, onClear }) {
+function CardSkeleton() {
   return (
-    <TextField
-      placeholder={placeholder}
-      value={value}
-      onChange={onChange}
-      InputProps={{
-        startAdornment: (
-          <InputAdornment position="start">
-            <SearchIcon fontSize="small" />
-          </InputAdornment>
-        ),
-        endAdornment: value ? (
-          <InputAdornment position="end">
-            <IconButton size="small" onClick={onClear}>
-              <ClearIcon fontSize="small" />
-            </IconButton>
-          </InputAdornment>
-        ) : null,
-      }}
-      sx={{ width: { xs: "100%", lg: 320 } }}
-    />
+    <Card sx={{ borderRadius: 3 }}>
+      <Skeleton variant="rectangular" sx={{ aspectRatio: "16 / 9", height: "auto" }} />
+      <Box sx={{ p: 2 }}>
+        <Skeleton width="60%" />
+        <Skeleton width="40%" />
+        <Skeleton variant="rounded" height={64} sx={{ mt: 1.5 }} />
+      </Box>
+    </Card>
   );
 }
 
-export default function GestionPage() {
-  const [vehicles, setVehicles] = useState([]);
-  const [expenseSumByVeh, setExpenseSumByVeh] = useState({});
-  const [vehicleId, setVehicleId] = useState("");
-  const [expenses, setExpenses] = useState([]);
+function DialogHeader({ title, subtitle, onClose }) {
+  return (
+    <DialogTitle sx={{ pr: 6 }}>
+      <Typography variant="h6" component="span" sx={{ display: "block" }}>
+        {title}
+      </Typography>
+      {subtitle ? (
+        <Typography variant="body2" color="text.secondary">
+          {subtitle}
+        </Typography>
+      ) : null}
+      <IconButton onClick={onClose} sx={{ position: "absolute", right: 12, top: 12 }} aria-label="Cerrar">
+        <CloseRoundedIcon />
+      </IconButton>
+    </DialogTitle>
+  );
+}
 
-  const [vName, setVName] = useState("");
-  const [vPatente, setVPatente] = useState("");
-  const [vPrice, setVPrice] = useState("");
-  const [vDate, setVDate] = useState(() => todayLocalYMD());
-  const [vImage, setVImage] = useState(null);
+/* ---------- diálogo: nuevo vehículo ---------- */
 
-  const [eDate, setEDate] = useState(() => todayLocalYMD());
-  const [eName, setEName] = useState("");
-  const [eAmount, setEAmount] = useState("");
+function NewVehicleDialog({ open, onClose, onCreated }) {
+  const notify = useNotify();
+  const fullScreen = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const [name, setName] = useState("");
+  const [patente, setPatente] = useState("");
+  const [price, setPrice] = useState("");
+  const [date, setDate] = useState(todayLocalYMD());
+  const [image, setImage] = useState(null);
+  const [touched, setTouched] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const [sellPriceById, setSellPriceById] = useState({});
-  const [sellDateById, setSellDateById] = useState({});
+  const preview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
+  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
 
-  const [qActivos, setQActivos] = useState("");
-  const [qVendidos, setQVendidos] = useState("");
-
-  const theme = useTheme();
-
-  const loadVehicles = async () => {
-    const vs = await Vehicles.list(true);
-    setVehicles(Array.isArray(vs) ? vs : []);
-
-    const sumMap = await Expenses.summary();
-    setExpenseSumByVeh(sumMap || {});
-
-    const activosNow = (vs || []).filter((v) => !v.soldDate);
-    if (activosNow[0]?._id) setVehicleId((prev) => prev || activosNow[0]._id);
-    else setVehicleId("");
+  const reset = () => {
+    setName("");
+    setPatente("");
+    setPrice("");
+    setDate(todayLocalYMD());
+    setImage(null);
+    setTouched(false);
   };
 
-  const loadExpensesFor = async (vid) => {
-    if (!vid) return setExpenses([]);
-    const list = await Expenses.list(vid);
-    setExpenses(Array.isArray(list) ? list : []);
+  const errors = {
+    name: !name.trim() ? "Requerido" : "",
+    patente: !patente.trim() ? "Requerido" : "",
+    price: !Number(price) ? "Ingresa un monto mayor a 0" : "",
   };
+  const valid = !errors.name && !errors.patente && !errors.price;
 
-  useEffect(() => {
-    loadVehicles();
-  }, []);
-
-  useEffect(() => {
-    loadExpensesFor(vehicleId);
-  }, [vehicleId]);
-
-  const handleAddVehicle = async () => {
-    if (!vName || !vPatente || !vPrice) return;
-
-    if (vImage) {
-      const fd = new FormData();
-      fd.append("name", vName);
-      fd.append("patente", vPatente);
-      fd.append("purchaseDate", vDate);
-      fd.append("purchasePrice", String(Number(vPrice)));
-      fd.append("image", vImage);
-      await Vehicles.create(fd);
-    } else {
-      await Vehicles.create({
-        name: vName,
-        patente: vPatente,
-        purchaseDate: vDate,
-        purchasePrice: Number(vPrice),
-      });
-    }
-
-    setVName("");
-    setVPatente("");
-    setVPrice("");
-    setVImage(null);
-    await loadVehicles();
-  };
-
-  const handleAddExpense = async () => {
-    if (!vehicleId || !eAmount) return;
-    await Expenses.create({
-      vehicleId,
-      date: eDate,
-      name: eName,
-      amount: Number(eAmount),
-    });
-    setEName("");
-    setEAmount("");
-    await loadExpensesFor(vehicleId);
-    await loadVehicles();
-  };
-
-  const handleMarkSold = async (veh) => {
-    const raw = sellPriceById[veh._id];
-    const soldPrice = Number(raw);
-    if (!raw || Number.isNaN(soldPrice) || soldPrice <= 0) {
-      alert("Ingresa un precio de venta valido.");
-      return;
-    }
-    const soldDate = sellDateById[veh._id] || todayLocalYMD();
-
-    if (
-      !confirm(
-        `Marcar como vendido ${veh.patente} - ${veh.name} por ${currency(
-          soldPrice
-        )}?`
-      )
-    ) {
-      return;
-    }
-
-    await Vehicles.markSold(veh._id, { soldPrice, soldDate });
-    setSellPriceById((s) => ({ ...s, [veh._id]: "" }));
-    setSellDateById((s) => ({ ...s, [veh._id]: "" }));
-    await loadVehicles();
-
-    if (vehicleId === veh._id) {
-      const vs = await Vehicles.list(true);
-      const activos = vs.filter((v) => !v.soldDate);
-      setVehicleId(activos[0]?._id || "");
+  const submit = async () => {
+    setTouched(true);
+    if (!valid) return;
+    setSaving(true);
+    try {
+      const pat = patente.trim().toUpperCase();
+      if (image) {
+        const fd = new FormData();
+        fd.append("name", name.trim());
+        fd.append("patente", pat);
+        fd.append("purchaseDate", date);
+        fd.append("purchasePrice", String(Number(price)));
+        fd.append("image", image);
+        await Vehicles.create(fd);
+      } else {
+        await Vehicles.create({ name: name.trim(), patente: pat, purchaseDate: date, purchasePrice: Number(price) });
+      }
+      notify(`Vehículo ${pat} agregado`);
+      reset();
+      onCreated?.();
+      onClose();
+    } catch (err) {
+      notify(errorMessage(err, "No se pudo agregar el vehículo."), "error");
+    } finally {
+      setSaving(false);
     }
   };
-
-  const norm = (s) => String(s || "").toLowerCase();
-  const match = (v, q) => norm(`${v.patente} ${v.name}`).includes(norm(q));
-
-  const activosSorted = useMemo(
-    () =>
-      [...vehicles]
-        .filter((v) => !v.soldDate)
-        .sort((a, b) => new Date(b.purchaseDate) - new Date(a.purchaseDate)),
-    [vehicles]
-  );
-
-  const vendidosSorted = useMemo(
-    () =>
-      [...vehicles]
-        .filter((v) => !!v.soldDate)
-        .sort((a, b) => new Date(b.soldDate) - new Date(a.soldDate)),
-    [vehicles]
-  );
-
-  const activosFiltrados = useMemo(
-    () => activosSorted.filter((v) => match(v, qActivos)),
-    [activosSorted, qActivos]
-  );
-
-  const vendidosFiltrados = useMemo(
-    () => vendidosSorted.filter((v) => match(v, qVendidos)),
-    [qVendidos, vendidosSorted]
-  );
-
-  const noActivos = activosSorted.length === 0;
-
-  const totalOperativo = useMemo(
-    () =>
-      Object.values(expenseSumByVeh).reduce(
-        (acc, amount) => acc + Number(amount || 0),
-        0
-      ),
-    [expenseSumByVeh]
-  );
-
-  const selectedVehicle = useMemo(
-    () => activosSorted.find((v) => v._id === vehicleId) || null,
-    [activosSorted, vehicleId]
-  );
 
   return (
-    <Container maxWidth={false} disableGutters sx={{ py: { xs: 0, md: 0 } }}>
-      <PageHeader
-        eyebrow="Operación diaria"
-        title="Gestión de vehículos y gastos"
-        description="Registra unidades, carga gastos operativos y marca ventas desde una vista más clara, compacta y fácil de recorrer."
-        chip="Flujo activo"
-      />
-
-      <Grid container spacing={1.75} sx={{ mb: 3 }}>
-        <Grid item xs={12} sm={6} xl={3}>
-          <SummaryCard
-            title="Activos"
-            value={integer(activosSorted.length)}
-            color="#38bdf8"
-            subtitle="Vehículos disponibles"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6} xl={3}>
-          <SummaryCard
-            title="Vendidos"
-            value={integer(vendidosSorted.length)}
-            color="#22c55e"
-            subtitle="Vehículos cerrados"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6} xl={3}>
-          <SummaryCard
-            title="Gasto operativo"
-            value={currency(totalOperativo)}
-            color="#ef4444"
-            subtitle="Acumulado registrado"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6} xl={3}>
-          <SummaryCard
-            title="Seleccionado"
-            value={selectedVehicle ? `${selectedVehicle.patente}` : "Sin vehículo"}
-            color="#a855f7"
-            subtitle={selectedVehicle ? selectedVehicle.name : "Elige un activo para gastos"}
-          />
-        </Grid>
-      </Grid>
-
-      <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid item xs={12} xl={5}>
-          <Card sx={{ borderRadius: 3, height: "100%", overflow: "hidden" }}>
-            <Box sx={{ height: 3, bgcolor: "#3B82F6" }} />
-            <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
-              <SectionTitle
-                title="Nuevo vehículo"
-                subtitle="Carga los datos base y, si quieres, agrega una imagen."
+    <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
+      <DialogHeader title="Nuevo vehículo" subtitle="Datos de compra de la unidad." onClose={onClose} />
+      <DialogContent dividers>
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={7}>
+            <TextField
+              label="Nombre / modelo"
+              placeholder="Ej: Toyota Yaris 2019"
+              fullWidth
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              error={touched && !!errors.name}
+              helperText={touched ? errors.name : " "}
+            />
+          </Grid>
+          <Grid item xs={12} sm={5}>
+            <TextField
+              label="Patente"
+              placeholder="ABCD12"
+              fullWidth
+              value={patente}
+              onChange={(e) => setPatente(e.target.value.toUpperCase())}
+              inputProps={{ maxLength: 8, style: { letterSpacing: "0.08em" } }}
+              error={touched && !!errors.patente}
+              helperText={touched ? errors.patente : " "}
+            />
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <MoneyField
+              label="Precio de compra"
+              fullWidth
+              value={price}
+              onChange={setPrice}
+              error={touched && !!errors.price}
+              helperText={touched ? errors.price : " "}
+            />
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <TextField
+              type="date"
+              label="Fecha de compra"
+              fullWidth
+              InputLabelProps={{ shrink: true }}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              helperText=" "
+            />
+          </Grid>
+          <Grid item xs={12}>
+            <Box
+              component="label"
+              sx={{
+                display: "block",
+                cursor: "pointer",
+                borderRadius: 2.5,
+                border: "2px dashed",
+                borderColor: "divider",
+                overflow: "hidden",
+                transition: "border-color .15s",
+                "&:hover": { borderColor: "primary.main" },
+              }}
+            >
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => setImage(e.target.files?.[0] || null)}
               />
-
-              <Grid container spacing={1.5}>
-                <Grid item xs={12}>
-                  <TextField
-                    label="Nombre"
-                    fullWidth
-                    value={vName}
-                    onChange={(e) => setVName(e.target.value)}
+              {preview ? (
+                <Box sx={{ position: "relative" }}>
+                  <Box component="img" src={preview} alt="Vista previa" sx={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", display: "block" }} />
+                  <Chip
+                    label="Cambiar imagen"
+                    size="small"
+                    sx={{ position: "absolute", bottom: 10, right: 10, bgcolor: "background.paper" }}
                   />
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    label="Patente"
-                    fullWidth
-                    value={vPatente}
-                    onChange={(e) => setVPatente(e.target.value)}
-                  />
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    label="Precio compra"
-                    fullWidth
-                    value={vPrice}
-                    onChange={(e) => setVPrice(e.target.value)}
-                  />
-                </Grid>
-                <Grid item xs={12}>
-                  <TextField
-                    type="date"
-                    label="Fecha compra"
-                    fullWidth
-                    InputLabelProps={{ shrink: true }}
-                    value={vDate}
-                    onChange={(e) => setVDate(e.target.value)}
-                  />
-                </Grid>
-
-                <Grid item xs={12}>
-                  <Paper
-                    variant="outlined"
-                    sx={{
-                      p: 1.5,
-                      borderRadius: 2.5,
-                      bgcolor:
-                        theme.palette.mode === "dark"
-                          ? alpha("#FFFFFF", 0.02)
-                          : alpha("#0F172A", 0.015),
-                    }}
-                  >
-                    <Stack spacing={1}>
-                      <Stack
-                        direction={{ xs: "column", sm: "row" }}
-                        spacing={1.5}
-                        alignItems={{ xs: "stretch", sm: "center" }}
-                        justifyContent="space-between"
-                      >
-                        <Stack spacing={0.5}>
-                          <Typography variant="body2" fontWeight={700}>
-                            Imagen del vehículo
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Formato libre. Recomendado: imagen horizontal.
-                          </Typography>
-                        </Stack>
-                        <Button component="label" variant="outlined">
-                          {vImage ? "Cambiar imagen" : "Subir imagen"}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            hidden
-                            onChange={(e) => {
-                              const file = e.target.files?.[0] || null;
-                              setVImage(file);
-                            }}
-                          />
-                        </Button>
-                      </Stack>
-
-                      {vImage ? <Chip label={vImage.name} size="small" color="info" variant="outlined" /> : null}
-
-                      {vImage ? (
-                        <Box
-                          sx={{
-                            width: "100%",
-                            height: 190,
-                            borderRadius: 2.5,
-                            overflow: "hidden",
-                            border: "1px solid",
-                            borderColor: "divider",
-                          }}
-                        >
-                          <Box
-                            component="img"
-                            src={URL.createObjectURL(vImage)}
-                            alt="Vista previa"
-                            sx={{
-                              width: "100%",
-                              height: "100%",
-                              objectFit: "cover",
-                            }}
-                          />
-                        </Box>
-                      ) : null}
-                    </Stack>
-                  </Paper>
-                </Grid>
-
-                <Grid item xs={12}>
-                  <Button variant="contained" onClick={handleAddVehicle}>
-                    Agregar vehículo
-                  </Button>
-                </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
+                </Box>
+              ) : (
+                <Stack alignItems="center" spacing={0.5} sx={{ py: 3, color: "text.secondary" }}>
+                  <CloudUploadRoundedIcon />
+                  <Typography variant="body2" fontWeight={700}>
+                    Subir imagen (opcional)
+                  </Typography>
+                  <Typography variant="caption">Recomendado: foto horizontal</Typography>
+                </Stack>
+              )}
+            </Box>
+          </Grid>
         </Grid>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button onClick={onClose} disabled={saving} color="inherit">
+          Cancelar
+        </Button>
+        <Button
+          variant="contained"
+          onClick={submit}
+          disabled={saving}
+          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <AddRoundedIcon />}
+        >
+          Agregar vehículo
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
 
-        <Grid item xs={12} xl={7}>
-          <Card sx={{ borderRadius: 3, height: "100%", overflow: "hidden" }}>
-            <Box sx={{ height: 3, bgcolor: "#22C55E" }} />
-            <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
-              <SectionTitle
-                title="Registrar gasto"
-                subtitle="Carga egresos sobre un vehículo activo."
-                chip={
-                  selectedVehicle ? (
-                    <Chip
-                      label={`${selectedVehicle.patente} - ${selectedVehicle.name}`}
-                      size="small"
-                      color="success"
-                      variant="outlined"
-                    />
-                  ) : null
-                }
-              />
+/* ---------- diálogo: gastos de un vehículo ---------- */
 
-              {noActivos ? (
-                <Alert severity="warning" sx={{ mb: 2 }}>
-                  No hay vehículos activos. Agrega uno nuevo o revisa tus ventas.
-                </Alert>
-              ) : null}
+function ExpensesDialog({ vehicle, onClose, onChanged }) {
+  const notify = useNotify();
+  const fullScreen = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [date, setDate] = useState(todayLocalYMD());
+  const [concept, setConcept] = useState("");
+  const [amount, setAmount] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [confirmId, setConfirmId] = useState(null);
 
+  const load = async (id) => {
+    setLoading(true);
+    try {
+      const list = await Expenses.list(id);
+      setItems(Array.isArray(list) ? list : []);
+    } catch (err) {
+      notify(errorMessage(err, "No se pudieron cargar los gastos."), "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (vehicle?._id) {
+      setItems([]);
+      setConcept("");
+      setAmount("");
+      setConfirmId(null);
+      load(vehicle._id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vehicle?._id]);
+
+  const total = items.reduce((a, g) => a + Number(g.amount || 0), 0);
+  const canSave = concept.trim() && Number(amount) > 0;
+
+  const add = async (e) => {
+    e?.preventDefault();
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      await Expenses.create({ vehicleId: vehicle._id, date, name: concept.trim(), amount: Number(amount) });
+      notify("Gasto registrado");
+      setConcept("");
+      setAmount("");
+      await load(vehicle._id);
+      onChanged?.();
+    } catch (err) {
+      notify(errorMessage(err, "No se pudo registrar el gasto."), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (id) => {
+    try {
+      await Expenses.remove(id);
+      notify("Gasto eliminado", "info");
+      setConfirmId(null);
+      await load(vehicle._id);
+      onChanged?.();
+    } catch (err) {
+      notify(errorMessage(err, "No se pudo eliminar el gasto."), "error");
+    }
+  };
+
+  return (
+    <Dialog open={!!vehicle} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
+      {vehicle ? (
+        <>
+          <DialogHeader title="Gastos operativos" subtitle={`${vehicle.patente} · ${vehicle.name}`} onClose={onClose} />
+          <DialogContent dividers>
+            <Box component="form" onSubmit={add}>
               <Grid container spacing={1.5}>
-                <Grid item xs={12}>
+                <Grid item xs={12} sm={5}>
                   <TextField
-                    select
-                    label={noActivos ? "No hay vehículos activos" : "Vehículo"}
+                    label="Concepto"
+                    placeholder="Ej: Cambio de aceite"
                     fullWidth
-                    value={vehicleId}
-                    onChange={(e) => setVehicleId(e.target.value)}
-                    disabled={noActivos}
-                    helperText={
-                      noActivos
-                        ? "Agrega un vehículo para registrar gastos."
-                        : "Solo se muestran vehículos activos."
-                    }
-                  >
-                    {activosSorted.map((v) => (
-                      <MenuItem key={v._id} value={v._id}>
-                        {v.patente} - {v.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
+                    autoFocus
+                    value={concept}
+                    onChange={(e) => setConcept(e.target.value)}
+                  />
                 </Grid>
-                <Grid item xs={12} md={4}>
+                <Grid item xs={6} sm={3}>
+                  <MoneyField label="Monto" fullWidth value={amount} onChange={setAmount} />
+                </Grid>
+                <Grid item xs={6} sm={4}>
                   <TextField
                     type="date"
                     label="Fecha"
                     fullWidth
                     InputLabelProps={{ shrink: true }}
-                    value={eDate}
-                    onChange={(e) => setEDate(e.target.value)}
-                    disabled={noActivos}
-                  />
-                </Grid>
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    label="Concepto"
-                    fullWidth
-                    value={eName}
-                    onChange={(e) => setEName(e.target.value)}
-                    disabled={noActivos}
-                  />
-                </Grid>
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    label="Monto"
-                    fullWidth
-                    value={eAmount}
-                    onChange={(e) => setEAmount(e.target.value)}
-                    disabled={noActivos}
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
                   />
                 </Grid>
                 <Grid item xs={12}>
                   <Button
+                    type="submit"
                     variant="contained"
-                    color="success"
-                    onClick={handleAddExpense}
-                    disabled={noActivos || !vehicleId}
+                    fullWidth
+                    disabled={!canSave || saving}
+                    startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <AddRoundedIcon />}
                   >
                     Registrar gasto
                   </Button>
                 </Grid>
               </Grid>
+            </Box>
 
-              <Divider sx={{ my: 2.5 }} />
+            <Divider sx={{ my: 2.5 }} />
 
-              <SectionTitle
-                title="Gastos del vehículo seleccionado"
-                subtitle="Últimos movimientos del activo actual."
-              />
+            <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 1 }}>
+              <Typography variant="subtitle1">
+                Historial {items.length ? `(${items.length})` : ""}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Total: <b>{currency(total)}</b>
+              </Typography>
+            </Stack>
 
-              <Stack spacing={1} sx={{ maxHeight: 228, overflowY: "auto", pr: 0.25 }}>
-                {expenses.length === 0 ? (
-                  <Paper
-                    variant="outlined"
-                    sx={{
-                      p: 2,
-                      borderRadius: 2.5,
-                      textAlign: "center",
-                      bgcolor:
-                        theme.palette.mode === "dark"
-                          ? alpha("#FFFFFF", 0.02)
-                          : alpha("#0F172A", 0.015),
-                    }}
-                  >
-                    <Typography variant="body2" color="text.secondary">
-                      No hay gastos registrados para este vehículo.
-                    </Typography>
+            {loading ? (
+              <Stack spacing={1}>
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} variant="rounded" height={48} />
+                ))}
+              </Stack>
+            ) : items.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
+                Aún no hay gastos para este vehículo.
+              </Typography>
+            ) : (
+              <Stack spacing={0.75}>
+                {items.map((g) => (
+                  <Paper key={g._id} variant="outlined" sx={{ px: 1.5, py: 1, borderRadius: 2 }}>
+                    <Stack direction="row" alignItems="center" spacing={1}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="body2" fontWeight={600} noWrap>
+                          {g.name || "Sin concepto"}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {formatAny_esCL(g.date)}
+                        </Typography>
+                      </Box>
+                      <Typography variant="body2" fontWeight={700} sx={{ fontVariantNumeric: "tabular-nums" }}>
+                        {currency(g.amount)}
+                      </Typography>
+                      {confirmId === g._id ? (
+                        <Stack direction="row" spacing={0.5}>
+                          <Button size="small" color="error" variant="contained" onClick={() => remove(g._id)} sx={{ minHeight: 30 }}>
+                            Eliminar
+                          </Button>
+                          <Button size="small" color="inherit" onClick={() => setConfirmId(null)} sx={{ minHeight: 30 }}>
+                            No
+                          </Button>
+                        </Stack>
+                      ) : (
+                        <Tooltip title="Eliminar gasto">
+                          <IconButton size="small" onClick={() => setConfirmId(g._id)}>
+                            <DeleteOutlineRoundedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Stack>
                   </Paper>
-                ) : (
-                  expenses.map((g) => (
-                    <Paper key={g._id} variant="outlined" sx={{ p: 1.25, borderRadius: 2.5 }}>
-                      <Stack
-                        direction={{ xs: "column", sm: "row" }}
-                        spacing={0.75}
-                        justifyContent="space-between"
-                      >
-                        <Typography variant="body2">
-                          {formatAny_esCL(g.date)} - {g.name || "Sin concepto"}
-                        </Typography>
-                        <Typography variant="body2" fontWeight={700}>
-                          {currency(g.amount)}
-                        </Typography>
-                      </Stack>
-                    </Paper>
-                  ))
-                )}
+                ))}
               </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
+            )}
+          </DialogContent>
+        </>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/* ---------- diálogo: vender ---------- */
+
+function SellDialog({ vehicle, opTotal, onClose, onSold }) {
+  const notify = useNotify();
+  const [price, setPrice] = useState("");
+  const [date, setDate] = useState(todayLocalYMD());
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (vehicle) {
+      setPrice("");
+      setDate(todayLocalYMD());
+    }
+  }, [vehicle]);
+
+  if (!vehicle) return <Dialog open={false} />;
+
+  const cost = Number(vehicle.purchasePrice || 0) + Number(opTotal || 0);
+  const sale = Number(price || 0);
+  const profit = sale - cost;
+  const margin = sale ? (profit / sale) * 100 : 0;
+  const profitColor = profit >= 0 ? "success.main" : "error.main";
+
+  const submit = async () => {
+    if (!sale) return;
+    setSaving(true);
+    try {
+      await Vehicles.markSold(vehicle._id, { soldPrice: sale, soldDate: date });
+      notify(`${vehicle.patente} marcado como vendido · utilidad ${currency(profit)}`);
+      onSold?.();
+      onClose();
+    } catch (err) {
+      notify(errorMessage(err, "No se pudo registrar la venta."), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={saving ? undefined : onClose} fullWidth maxWidth="xs">
+      <DialogHeader title="Registrar venta" subtitle={`${vehicle.patente} · ${vehicle.name}`} onClose={onClose} />
+      <DialogContent dividers>
+        <Stack spacing={2}>
+          <MoneyField label="Precio de venta" fullWidth autoFocus value={price} onChange={setPrice} />
+          <TextField
+            type="date"
+            label="Fecha de venta"
+            fullWidth
+            InputLabelProps={{ shrink: true }}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+            <Stack spacing={0.75}>
+              <Row label="Compra" value={currency(vehicle.purchasePrice)} />
+              <Row label="Gastos operativos" value={currency(opTotal)} />
+              <Row label="Costo total" value={currency(cost)} strong />
+              <Divider />
+              <Row label="Utilidad estimada" value={sale ? currency(profit) : "—"} strong color={sale ? profitColor : undefined} />
+              <Row label="Margen" value={sale ? percent(margin) : "—"} color={sale ? profitColor : undefined} />
+            </Stack>
+          </Paper>
+          {sale && profit < 0 ? (
+            <Alert severity="warning" variant="outlined">
+              El precio de venta está bajo el costo total.
+            </Alert>
+          ) : null}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button onClick={onClose} disabled={saving} color="inherit">
+          Cancelar
+        </Button>
+        <Button
+          variant="contained"
+          color="success"
+          onClick={submit}
+          disabled={!sale || saving}
+          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <CheckCircleRoundedIcon />}
+        >
+          Confirmar venta
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/* ---------- página ---------- */
+
+const SORTS = {
+  recent: { label: "Más recientes", fn: (a, b, key) => new Date(b[key]) - new Date(a[key]) },
+  oldest: { label: "Más antiguos", fn: (a, b, key) => new Date(a[key]) - new Date(b[key]) },
+  name: { label: "Nombre A-Z", fn: (a, b) => String(a.name).localeCompare(String(b.name)) },
+};
+
+export default function GestionPage() {
+  const notify = useNotify();
+  const theme = useTheme();
+  const [vehicles, setVehicles] = useState([]);
+  const [expenseSumByVeh, setExpenseSumByVeh] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("activos");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("recent");
+
+  const [newOpen, setNewOpen] = useState(false);
+  const [expVehicle, setExpVehicle] = useState(null);
+  const [sellVehicle, setSellVehicle] = useState(null);
+
+  const loadData = async () => {
+    try {
+      const [vs, sums] = await Promise.all([Vehicles.list(true), Expenses.summary()]);
+      setVehicles(Array.isArray(vs) ? vs : []);
+      setExpenseSumByVeh(sums || {});
+    } catch (err) {
+      notify(errorMessage(err, "No se pudieron cargar los vehículos."), "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const opOf = (id) => Number(expenseSumByVeh[id] || 0);
+
+  const activos = useMemo(() => vehicles.filter((v) => !v.soldDate), [vehicles]);
+  const vendidos = useMemo(() => vehicles.filter((v) => !!v.soldDate), [vehicles]);
+
+  const visible = useMemo(() => {
+    const base = tab === "activos" ? activos : vendidos;
+    const key = tab === "activos" ? "purchaseDate" : "soldDate";
+    const q = query.trim().toLowerCase();
+    return base
+      .filter((v) => !q || `${v.patente} ${v.name}`.toLowerCase().includes(q))
+      .sort((a, b) => SORTS[sort].fn(a, b, key));
+  }, [tab, activos, vendidos, query, sort]);
+
+  const capitalActivo = activos.reduce((a, v) => a + Number(v.purchasePrice || 0) + opOf(v._id), 0);
+  const totalOperativo = Object.values(expenseSumByVeh).reduce((a, n) => a + Number(n || 0), 0);
+  const utilidadVendidos = vendidos.reduce(
+    (a, v) => a + Number(v.soldPrice || 0) - Number(v.purchasePrice || 0) - opOf(v._id),
+    0
+  );
+
+  const summary = [
+    {
+      title: "En stock",
+      value: integer(activos.length),
+      subtitle: "Vehículos activos",
+      color: "#38BDF8",
+      icon: <DirectionsCarRoundedIcon />,
+    },
+    {
+      title: "Capital en stock",
+      value: currency(capitalActivo),
+      subtitle: "Compra + gastos de activos",
+      color: "#3B82F6",
+      icon: <AccountBalanceWalletRoundedIcon />,
+    },
+    {
+      title: "Vendidos",
+      value: integer(vendidos.length),
+      subtitle: `Utilidad acumulada ${currency(utilidadVendidos)}`,
+      color: "#22C55E",
+      icon: <SellRoundedIcon />,
+    },
+    {
+      title: "Gasto operativo",
+      value: currency(totalOperativo),
+      subtitle: "Acumulado registrado",
+      color: "#EF4444",
+      icon: <ReceiptLongRoundedIcon />,
+    },
+  ];
+
+  const renderActive = (v) => {
+    const op = opOf(v._id);
+    const total = Number(v.purchasePrice || 0) + op;
+    const days = daysBetween(v.purchaseDate);
+    const stale = days >= STALE_DAYS;
+
+    return (
+      <Card sx={{ borderRadius: 3, height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <Thumb
+          src={v.imageUrl}
+          alt={`${v.patente} ${v.name}`}
+          badge={
+            <Chip
+              size="small"
+              icon={<ScheduleRoundedIcon />}
+              label={`${days} día${days === 1 ? "" : "s"} en stock`}
+              color={stale ? "warning" : "default"}
+              sx={{ bgcolor: stale ? undefined : alpha(theme.palette.background.paper, 0.9), backdropFilter: "blur(6px)" }}
+            />
+          }
+        />
+        <Box sx={{ p: 2, flex: 1, display: "flex", flexDirection: "column" }}>
+          <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.4, letterSpacing: "0.1em", fontWeight: 800 }}>
+            {v.patente}
+          </Typography>
+          <Typography fontWeight={700} noWrap title={v.name} sx={{ mb: 1.5 }}>
+            {v.name}
+          </Typography>
+
+          <Stack spacing={0.5} sx={{ mb: 2 }}>
+            <Row label={`Compra · ${formatAny_esCL(v.purchaseDate)}`} value={currency(v.purchasePrice)} />
+            <Row label="Gastos operativos" value={currency(op)} />
+            <Divider sx={{ my: 0.5 }} />
+            <Row label="Total invertido" value={currency(total)} strong />
+          </Stack>
+
+          <Stack direction="row" spacing={1} sx={{ mt: "auto" }}>
+            <Button fullWidth variant="outlined" color="inherit" startIcon={<ReceiptLongRoundedIcon />} onClick={() => setExpVehicle(v)}>
+              Gastos
+            </Button>
+            <Button fullWidth variant="contained" color="success" startIcon={<SellRoundedIcon />} onClick={() => setSellVehicle(v)}>
+              Vender
+            </Button>
+          </Stack>
+        </Box>
+      </Card>
+    );
+  };
+
+  const renderSold = (v) => {
+    const op = opOf(v._id);
+    const cost = Number(v.purchasePrice || 0) + op;
+    const profit = Number(v.soldPrice || 0) - cost;
+    const margin = v.soldPrice ? (profit / v.soldPrice) * 100 : 0;
+    const days = daysBetween(v.purchaseDate, v.soldDate);
+    const positive = profit >= 0;
+
+    return (
+      <Card sx={{ borderRadius: 3, height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <Thumb
+          src={v.imageUrl}
+          alt={`${v.patente} ${v.name}`}
+          badge={<Chip size="small" color="success" icon={<CheckCircleRoundedIcon />} label="Vendido" />}
+        />
+        <Box sx={{ p: 2, flex: 1, display: "flex", flexDirection: "column" }}>
+          <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.4, letterSpacing: "0.1em", fontWeight: 800 }}>
+            {v.patente}
+          </Typography>
+          <Typography fontWeight={700} noWrap title={v.name} sx={{ mb: 1.5 }}>
+            {v.name}
+          </Typography>
+
+          <Stack spacing={0.5} sx={{ mb: 2 }}>
+            <Row label={`Venta · ${formatAny_esCL(v.soldDate)}`} value={currency(v.soldPrice)} />
+            <Row label={`Compra · ${formatAny_esCL(v.purchaseDate)}`} value={currency(v.purchasePrice)} />
+            <Row label="Gastos operativos" value={currency(op)} />
+            <Row label="Tiempo de venta" value={`${days} días`} />
+          </Stack>
+
+          <Box
+            sx={{
+              mt: "auto",
+              p: 1.5,
+              borderRadius: 2,
+              bgcolor: alpha(positive ? theme.palette.success.main : theme.palette.error.main, 0.1),
+            }}
+          >
+            <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+              <Typography variant="body2" fontWeight={700}>
+                Utilidad
+              </Typography>
+              <Typography variant="h6" fontWeight={800} color={positive ? "success.main" : "error.main"}>
+                {currency(profit)}
+              </Typography>
+            </Stack>
+            <Typography variant="caption" color="text.secondary">
+              Margen {percent(margin)} · costo total {currency(cost)}
+            </Typography>
+          </Box>
+        </Box>
+      </Card>
+    );
+  };
+
+  return (
+    <Box sx={{ width: "100%", minWidth: 0 }}>
+      <PageHeader
+        eyebrow="Operación diaria"
+        title="Gestión de vehículos"
+        description="Registra unidades, carga gastos y cierra ventas."
+        actions={
+          <Button
+            variant="contained"
+            size="large"
+            startIcon={<AddRoundedIcon />}
+            onClick={() => setNewOpen(true)}
+            sx={{ width: { xs: "100%", md: "auto" } }}
+          >
+            Nuevo vehículo
+          </Button>
+        }
+      />
+
+      <Grid container spacing={{ xs: 1.25, sm: 1.75 }} sx={{ mb: 3 }}>
+        {summary.map((c) => (
+          <Grid item xs={6} lg={3} key={c.title}>
+            {loading ? <Skeleton variant="rounded" height={92} sx={{ borderRadius: 3 }} /> : <KpiCard {...c} />}
+          </Grid>
+        ))}
       </Grid>
 
-      <Grid container spacing={2}>
-        <Grid item xs={12}>
-          <Card sx={{ borderRadius: 3, overflow: "hidden" }}>
-            <Box sx={{ height: 3, bgcolor: "#3B82F6" }} />
-            <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
-              <SectionTitle
-                title="Vehículos activos"
-                subtitle="Controla inversión, gastos y marca ventas pendientes."
-                chip={<Chip label={`${integer(activosFiltrados.length)} visibles`} size="small" color="info" />}
-              />
+      {/* Barra de herramientas */}
+      <Paper sx={{ borderRadius: 3, mb: 2, px: { xs: 1.5, md: 2 }, pt: 0.5, pb: { xs: 1.5, md: 0.5 } }}>
+        <Stack
+          direction={{ xs: "column", md: "row" }}
+          spacing={{ xs: 1, md: 2 }}
+          alignItems={{ xs: "stretch", md: "center" }}
+        >
+          <Tabs
+            value={tab}
+            onChange={(_, v) => setTab(v)}
+            sx={{ flex: 1, minHeight: 52, "& .MuiTab-root": { minHeight: 52, fontWeight: 700, textTransform: "none" } }}
+          >
+            <Tab
+              value="activos"
+              label={
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <span>Activos</span>
+                  <Chip size="small" label={activos.length} color={tab === "activos" ? "primary" : "default"} />
+                </Stack>
+              }
+            />
+            <Tab
+              value="vendidos"
+              label={
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <span>Vendidos</span>
+                  <Chip size="small" label={vendidos.length} color={tab === "vendidos" ? "primary" : "default"} />
+                </Stack>
+              }
+            />
+          </Tabs>
 
-              <Stack
-                direction={{ xs: "column", xl: "row" }}
-                alignItems={{ xs: "stretch", xl: "center" }}
-                justifyContent="space-between"
-                sx={{ mb: 2 }}
-                spacing={1.5}
-              >
-                <Alert severity="info" variant="outlined" sx={{ flex: 1 }}>
-                  Busca por patente o nombre para encontrar rápido un vehículo.
-                </Alert>
-                <SearchField
-                  placeholder="Buscar por patente o nombre"
-                  value={qActivos}
-                  onChange={(e) => setQActivos(e.target.value)}
-                  onClear={() => setQActivos("")}
-                />
-              </Stack>
+          <Stack direction="row" spacing={1}>
+            <TextField
+              placeholder="Buscar…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+                endAdornment: query ? (
+                  <InputAdornment position="end">
+                    <IconButton size="small" onClick={() => setQuery("")} aria-label="Limpiar búsqueda">
+                      <ClearIcon fontSize="small" />
+                    </IconButton>
+                  </InputAdornment>
+                ) : null,
+              }}
+              sx={{ flex: 1, minWidth: { md: 260 } }}
+            />
+            <TextField select value={sort} onChange={(e) => setSort(e.target.value)} sx={{ width: { xs: 128, md: 160 }, flexShrink: 0 }}>
+              {Object.entries(SORTS).map(([k, s]) => (
+                <MenuItem key={k} value={k}>
+                  {s.label}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+        </Stack>
+      </Paper>
 
-              <Grid container spacing={1.75} alignItems="stretch">
-                {activosFiltrados.length === 0 ? (
-                  <Grid item xs={12}>
-                    <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2.5, textAlign: "center" }}>
-                      <Typography variant="body2" color="text.secondary">
-                        No hay vehículos activos que coincidan.
-                      </Typography>
-                    </Paper>
-                  </Grid>
-                ) : null}
-
-                {activosFiltrados.map((v) => {
-                  const opTotal = expenseSumByVeh[v._id] || 0;
-                  const totalInversion = Number(v.purchasePrice || 0) + opTotal;
-
-                  return (
-                    <Grid key={v._id} item xs={12} md={6} xl={4}>
-                      <Card variant="outlined" sx={{ p: 2, borderRadius: 3, height: "100%" }}>
-                        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
-                          <Box sx={{ minWidth: 0 }}>
-                            <Typography fontWeight={700}>
-                              {v.patente} - {v.name}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              Disponible para operación y cierre
-                            </Typography>
-                          </Box>
-                          <Chip label="Activo" color="info" size="small" />
-                        </Stack>
-
-                        <Thumb src={v.imageUrl} alt={`${v.patente} ${v.name}`} />
-
-                        <Stack spacing={1} sx={{ mb: 1.5 }}>
-                          <Paper
-                            variant="outlined"
-                            sx={{
-                              p: 1.25,
-                              borderRadius: 2.5,
-                              bgcolor:
-                                theme.palette.mode === "dark"
-                                  ? alpha("#FFFFFF", 0.02)
-                                  : alpha("#0F172A", 0.015),
-                            }}
-                          >
-                            <Stack spacing={0.75}>
-                              <Typography variant="body2" color="text.secondary">
-                                Compra: {formatAny_esCL(v.purchaseDate)} - {currency(v.purchasePrice)}
-                              </Typography>
-                              <Typography variant="body2" color="text.secondary">
-                                Gastos operativos: {currency(opTotal)}
-                              </Typography>
-                              <Typography variant="body2" fontWeight={700}>
-                                Total invertido: {currency(totalInversion)}
-                              </Typography>
-                            </Stack>
-                          </Paper>
-                        </Stack>
-
-                        <Divider sx={{ my: 1.25 }} />
-
-                        <Grid container spacing={1.25}>
-                          <Grid item xs={12} sm={6}>
-                            <TextField
-                              label="Fecha venta"
-                              type="date"
-                              fullWidth
-                              InputLabelProps={{ shrink: true }}
-                              value={sellDateById[v._id] ?? ""}
-                              onChange={(e) =>
-                                setSellDateById((s) => ({
-                                  ...s,
-                                  [v._id]: e.target.value,
-                                }))
-                              }
-                            />
-                          </Grid>
-                          <Grid item xs={12} sm={6}>
-                            <TextField
-                              label="Precio venta"
-                              fullWidth
-                              value={sellPriceById[v._id] ?? ""}
-                              onChange={(e) =>
-                                setSellPriceById((s) => ({
-                                  ...s,
-                                  [v._id]: e.target.value,
-                                }))
-                              }
-                            />
-                          </Grid>
-                          <Grid item xs={12}>
-                            <Tooltip title="Marcar como vendido">
-                              <span>
-                                <Button
-                                  fullWidth
-                                  variant="outlined"
-                                  startIcon={<CheckCircle />}
-                                  onClick={() => handleMarkSold(v)}
-                                >
-                                  Marcar vendido
-                                </Button>
-                              </span>
-                            </Tooltip>
-                          </Grid>
-                        </Grid>
-                      </Card>
-                    </Grid>
-                  );
-                })}
-              </Grid>
-            </CardContent>
-          </Card>
+      {/* Listado */}
+      {loading ? (
+        <Grid container spacing={2}>
+          {[0, 1, 2].map((i) => (
+            <Grid item xs={12} sm={6} lg={4} key={i}>
+              <CardSkeleton />
+            </Grid>
+          ))}
         </Grid>
-
-        <Grid item xs={12}>
-          <Card sx={{ borderRadius: 3, overflow: "hidden" }}>
-            <Box sx={{ height: 3, bgcolor: "#16a34a" }} />
-            <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
-              <SectionTitle
-                title="Vehículos vendidos"
-                subtitle="Consulta resultado final y utilidad por unidad."
-                chip={<Chip label={`${integer(vendidosFiltrados.length)} visibles`} size="small" color="success" />}
-              />
-
-              <Stack
-                direction={{ xs: "column", xl: "row" }}
-                alignItems={{ xs: "stretch", xl: "center" }}
-                justifyContent="space-between"
-                sx={{ mb: 2 }}
-                spacing={1.5}
-              >
-                <Alert severity="success" variant="outlined" sx={{ flex: 1 }}>
-                  Revisa utilidad final considerando compra y gastos operativos.
-                </Alert>
-                <SearchField
-                  placeholder="Buscar por patente o nombre"
-                  value={qVendidos}
-                  onChange={(e) => setQVendidos(e.target.value)}
-                  onClear={() => setQVendidos("")}
-                />
-              </Stack>
-
-              <Grid container spacing={1.75} alignItems="stretch">
-                {vendidosFiltrados.length === 0 ? (
-                  <Grid item xs={12}>
-                    <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2.5, textAlign: "center" }}>
-                      <Typography variant="body2" color="text.secondary">
-                        No hay vendidos que coincidan.
-                      </Typography>
-                    </Paper>
-                  </Grid>
-                ) : null}
-
-                {vendidosFiltrados.map((v) => {
-                  const opTotal = expenseSumByVeh[v._id] || 0;
-                  const totalCosto = Number(v.purchasePrice || 0) + opTotal;
-                  const utilidad = Number(v.soldPrice || 0) - totalCosto;
-                  const utilidadColor = utilidad >= 0 ? "success.main" : "error.main";
-
-                  return (
-                    <Grid key={v._id} item xs={12} md={6} xl={4}>
-                      <Card variant="outlined" sx={{ p: 2, borderRadius: 3, height: "100%" }}>
-                        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
-                          <Box sx={{ minWidth: 0 }}>
-                            <Typography fontWeight={700}>
-                              {v.patente} - {v.name}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              Venta cerrada
-                            </Typography>
-                          </Box>
-                          <Chip label="Vendido" color="success" size="small" />
-                        </Stack>
-
-                        <Thumb src={v.imageUrl} alt={`${v.patente} ${v.name}`} />
-
-                        <Paper
-                          variant="outlined"
-                          sx={{
-                            p: 1.25,
-                            borderRadius: 2.5,
-                            bgcolor:
-                              theme.palette.mode === "dark"
-                                ? alpha("#FFFFFF", 0.02)
-                                : alpha("#0F172A", 0.015),
-                          }}
-                        >
-                          <Stack spacing={0.75}>
-                            <Typography variant="body2" color="text.secondary">
-                              Compra: {formatAny_esCL(v.purchaseDate)} - {currency(v.purchasePrice)}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              Venta: {formatAny_esCL(v.soldDate)} - {currency(v.soldPrice)}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              Gasto operativo: {currency(opTotal)}
-                            </Typography>
-                          </Stack>
-                        </Paper>
-
-                        <Divider sx={{ my: 1.25 }} />
-
-                        <Stack spacing={0.5}>
-                          <Typography variant="body2">
-                            Costo total: {currency(totalCosto)}
-                          </Typography>
-                          <Typography variant="body2" fontWeight={800} color={utilidadColor}>
-                            Utilidad: {currency(utilidad)}
-                          </Typography>
-                        </Stack>
-                      </Card>
-                    </Grid>
-                  );
-                })}
-              </Grid>
-            </CardContent>
-          </Card>
+      ) : visible.length === 0 ? (
+        query ? (
+          <EmptyState
+            icon={<SearchIcon />}
+            title="Sin coincidencias"
+            text={`No hay vehículos ${tab} que coincidan con "${query}".`}
+            action={<Button onClick={() => setQuery("")}>Limpiar búsqueda</Button>}
+          />
+        ) : tab === "activos" ? (
+          <EmptyState
+            icon={<DirectionsCarRoundedIcon />}
+            title="No hay vehículos en stock"
+            text="Agrega tu primera unidad para comenzar a registrar gastos."
+            action={
+              <Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => setNewOpen(true)}>
+                Nuevo vehículo
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState icon={<SellRoundedIcon />} title="Aún no hay ventas" text="Las unidades vendidas aparecerán aquí." />
+        )
+      ) : (
+        <Grid container spacing={2}>
+          {visible.map((v) => (
+            <Grid item xs={12} sm={6} lg={4} xl={3} key={v._id}>
+              {tab === "activos" ? renderActive(v) : renderSold(v)}
+            </Grid>
+          ))}
         </Grid>
-      </Grid>
-    </Container>
+      )}
+
+      <NewVehicleDialog open={newOpen} onClose={() => setNewOpen(false)} onCreated={loadData} />
+      <ExpensesDialog vehicle={expVehicle} onClose={() => setExpVehicle(null)} onChanged={loadData} />
+      <SellDialog
+        vehicle={sellVehicle}
+        opTotal={sellVehicle ? opOf(sellVehicle._id) : 0}
+        onClose={() => setSellVehicle(null)}
+        onSold={() => {
+          loadData();
+          setTab("vendidos");
+        }}
+      />
+    </Box>
   );
 }

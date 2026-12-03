@@ -1,100 +1,83 @@
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import { alpha, useTheme } from "@mui/material/styles";
-import {
-  Box,
-  Card,
-  CardContent,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import { Box, Card, CardContent, Stack, Tooltip, Typography } from "@mui/material";
 
 export default function KpiCard({
   title,
   value,
   subtitle = null,
   helperText = null,
-  spark = null,
+  icon = null,
   color = "#22c55e",
   valueColor = "text.primary",
+  emphasis = false,
 }) {
-  const theme = useTheme();
-
   return (
     <Card
       sx={{
         height: "100%",
         borderRadius: 3,
-        overflow: "hidden",
         position: "relative",
+        overflow: "hidden",
+        transition: "transform .15s ease, box-shadow .15s ease",
+        "&:hover": { transform: "translateY(-2px)" },
+        ...(emphasis && {
+          background: (t) =>
+            `linear-gradient(135deg, ${alpha(color, t.palette.mode === "dark" ? 0.16 : 0.08)}, transparent 60%)`,
+        }),
       }}
     >
-      <Box
-        sx={{
-          position: "absolute",
-          insetInline: 0,
-          top: 0,
-          height: 3,
-          bgcolor: color,
-        }}
-      />
-
-      <CardContent sx={{ p: 2.25, height: "100%" }}>
-        <Stack spacing={1.25} sx={{ height: "100%" }}>
-          <Stack direction="row" spacing={0.75} alignItems="center">
-            <Typography variant="body2" color="text.secondary" fontWeight={700}>
-              {title}
-            </Typography>
-            {helperText ? (
-              <Tooltip title={helperText} arrow placement="top">
-                <InfoOutlinedIcon
-                  sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }}
-                />
-              </Tooltip>
-            ) : null}
-          </Stack>
-
-          {subtitle ? (
-            <Typography variant="caption" color="text.secondary">
-              {subtitle}
-            </Typography>
-          ) : null}
-
-          <Box sx={{ display: "flex", alignItems: "baseline", gap: 1.5, minHeight: 46 }}>
-            <Typography variant="h5" color={valueColor} sx={{ fontWeight: 800 }}>
-              {value}
-            </Typography>
-            {spark}
-          </Box>
-
-          <Box
-            sx={{
-              mt: "auto",
-              p: 1,
-              borderRadius: 2,
-              bgcolor:
-                theme.palette.mode === "dark"
-                  ? alpha(color, 0.08)
-                  : alpha(color, 0.06),
-            }}
-          >
+      <CardContent sx={{ p: { xs: 1.75, sm: 2.25 }, "&:last-child": { pb: { xs: 1.75, sm: 2.25 } } }}>
+        <Stack direction="row" spacing={1.5} alignItems="flex-start">
+          {icon ? (
             <Box
               sx={{
-                height: 6,
-                borderRadius: 999,
-                bgcolor: alpha(color, 0.18),
-                overflow: "hidden",
+                width: 40,
+                height: 40,
+                borderRadius: 2,
+                display: { xs: "none", sm: "grid" },
+                placeItems: "center",
+                flexShrink: 0,
+                color,
+                bgcolor: alpha(color, 0.14),
+                "& svg": { fontSize: 22 },
               }}
             >
-              <Box
-                sx={{
-                  width: "100%",
-                  height: "100%",
-                  bgcolor: color,
-                  borderRadius: 999,
-                }}
-              />
+              {icon}
             </Box>
+          ) : null}
+
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Stack direction="row" spacing={0.5} alignItems="center">
+              <Typography variant="body2" color="text.secondary" fontWeight={700} noWrap sx={{ fontSize: { xs: "0.8rem", sm: "0.87rem" } }}>
+                {title}
+              </Typography>
+              {helperText ? (
+                <Tooltip title={helperText} arrow placement="top">
+                  <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }} />
+                </Tooltip>
+              ) : null}
+            </Stack>
+
+            <Typography
+              variant={emphasis ? "h5" : "h6"}
+              color={valueColor}
+              sx={{
+                fontWeight: 800,
+                mt: 0.25,
+                fontVariantNumeric: "tabular-nums",
+                fontSize: emphasis ? { xs: "1.2rem", sm: "1.45rem" } : { xs: "1.05rem", sm: "1.2rem" },
+                overflowWrap: "anywhere",
+              }}
+            >
+              {value}
+            </Typography>
+
+            {subtitle ? (
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.25 }}>
+                {subtitle}
+              </Typography>
+            ) : null}
           </Box>
         </Stack>
       </CardContent>

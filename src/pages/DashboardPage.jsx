@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Autocomplete,
@@ -10,11 +10,25 @@ import {
   Skeleton,
   Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
+import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
+import PaymentsRoundedIcon from "@mui/icons-material/PaymentsRounded";
+import PercentRoundedIcon from "@mui/icons-material/PercentRounded";
+import ShowChartRoundedIcon from "@mui/icons-material/ShowChartRounded";
+import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
+import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceWalletRounded";
+import DirectionsCarRoundedIcon from "@mui/icons-material/DirectionsCarRounded";
+import SellRoundedIcon from "@mui/icons-material/SellRounded";
+import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
+import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
+import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
+import BarChartRoundedIcon from "@mui/icons-material/BarChartRounded";
 import {
   BarChart,
   Bar,
@@ -31,365 +45,397 @@ import {
 import { Metrics, Vehicles } from "../api.js";
 import KpiCard from "../components/KpiCard.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import { useNotify } from "../components/Notify.jsx";
+import { currency, compactCurrency, integer, percent, errorMessage } from "../helpers/format.js";
+import { todayLocalYMD } from "../helpers/index.js";
 
-const currency = (n) =>
-  (n ?? 0).toLocaleString("es-CL", {
-    style: "currency",
-    currency: "CLP",
-    maximumFractionDigits: 0,
-  });
-
-const percent = (n) =>
-  `${(n ?? 0).toLocaleString("es-CL", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })}%`;
-
-const integer = (n) =>
-  Math.round(n ?? 0).toLocaleString("es-CL", {
-    maximumFractionDigits: 0,
-  });
-
-const todayISO = () => new Date().toISOString().slice(0, 10);
-const daysAgoISO = (n) => {
+const ymdDaysAgo = (n) => {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
 };
 
-const formatDateLabel = (value) => {
-  if (!value) return "-";
-  const [year, month, day] = value.split("-");
-  if (!year || !month || !day) return value;
-  return `${day}-${month}-${year}`;
+const PRESETS = [
+  { key: "30", label: "30 días", range: () => [ymdDaysAgo(30), todayLocalYMD()] },
+  { key: "90", label: "90 días", range: () => [ymdDaysAgo(90), todayLocalYMD()] },
+  { key: "ytd", label: "Este año", range: () => [`${new Date().getFullYear()}-01-01`, todayLocalYMD()] },
+  { key: "365", label: "12 meses", range: () => [ymdDaysAgo(365), todayLocalYMD()] },
+];
+
+const COLORS = {
+  ingresos: "#22C55E",
+  gastos: "#EF4444",
+  inversion: "#3B82F6",
+  utilidad: "#F59E0B",
 };
 
-const getTone = (value, positive = "#22c55e", negative = "#ef4444") =>
-  value >= 0 ? positive : negative;
+const tone = (v, pos, neg = "#EF4444") => (v >= 0 ? pos : neg);
+const valueTone = (v) => (v >= 0 ? "text.primary" : "error.main");
 
-const getValueTone = (value) => (value >= 0 ? "text.primary" : "error.main");
-
-function SectionHeader({ title, subtitle, chipLabel, chipColor = "default" }) {
+function SectionHeader({ icon, title, subtitle, chipLabel, chipColor = "default" }) {
   return (
-    <Stack
-      direction={{ xs: "column", sm: "row" }}
-      spacing={1}
-      alignItems={{ xs: "flex-start", sm: "center" }}
-      justifyContent="space-between"
-      sx={{ mb: 1.5 }}
-    >
-      <Box>
-        <Typography variant="h6">{title}</Typography>
-        {subtitle ? (
-          <Typography variant="body2" color="text.secondary">
-            {subtitle}
-          </Typography>
-        ) : null}
-      </Box>
-      {chipLabel ? <Chip label={chipLabel} color={chipColor} size="small" /> : null}
+    <Stack direction="row" spacing={1.25} alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+      <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
+        {icon ? <Box sx={{ color: "primary.main", display: "flex" }}>{icon}</Box> : null}
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="h6">{title}</Typography>
+          {subtitle ? (
+            <Typography variant="body2" color="text.secondary">
+              {subtitle}
+            </Typography>
+          ) : null}
+        </Box>
+      </Stack>
+      {chipLabel ? <Chip label={chipLabel} color={chipColor} size="small" variant="outlined" /> : null}
     </Stack>
   );
 }
 
 function KpiSkeleton() {
   return (
-    <Paper sx={{ p: 2, height: "100%", borderRadius: 3 }}>
-      <Skeleton variant="text" width="45%" height={22} />
-      <Skeleton variant="text" width="70%" height={42} sx={{ mt: 1 }} />
-      <Skeleton variant="rounded" width="100%" height={18} sx={{ mt: 2 }} />
+    <Paper sx={{ p: 2.25, height: "100%", borderRadius: 3 }}>
+      <Stack direction="row" spacing={1.5}>
+        <Skeleton variant="rounded" width={40} height={40} />
+        <Box sx={{ flex: 1 }}>
+          <Skeleton variant="text" width="50%" />
+          <Skeleton variant="text" width="75%" height={34} />
+        </Box>
+      </Stack>
     </Paper>
   );
 }
 
+function ChartTooltip({ active, payload, label }) {
+  const theme = useTheme();
+  if (!active || !payload?.length) return null;
+  return (
+    <Paper sx={{ p: 1.25, borderRadius: 2, boxShadow: theme.shadows[6], minWidth: 180 }}>
+      {label ? (
+        <Typography variant="body2" fontWeight={700} sx={{ mb: 0.5 }}>
+          {payload[0]?.payload?.name || label}
+        </Typography>
+      ) : null}
+      {payload.map((p) => (
+        <Stack key={p.name} direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+          <Stack direction="row" spacing={0.75} alignItems="center">
+            <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: p.color || p.payload?.fill }} />
+            <Typography variant="caption" color="text.secondary">
+              {p.name}
+            </Typography>
+          </Stack>
+          <Typography variant="caption" fontWeight={700}>
+            {currency(p.value)}
+          </Typography>
+        </Stack>
+      ))}
+    </Paper>
+  );
+}
+
+function EmptyChart({ text = "Sin datos para el período seleccionado." }) {
+  return (
+    <Stack alignItems="center" justifyContent="center" spacing={1} sx={{ height: "100%", color: "text.secondary" }}>
+      <BarChartRoundedIcon sx={{ fontSize: 40, opacity: 0.4 }} />
+      <Typography variant="body2">{text}</Typography>
+    </Stack>
+  );
+}
+
 export default function DashboardPage() {
-  const [startDate, setStartDate] = useState(daysAgoISO(90));
-  const [endDate, setEndDate] = useState(todayISO());
+  const [preset, setPreset] = useState("90");
+  const [startDate, setStartDate] = useState(ymdDaysAgo(90));
+  const [endDate, setEndDate] = useState(todayLocalYMD());
   const [vehicleOptions, setVehicleOptions] = useState([]);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [historicalMetrics, setHistoricalMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const theme = useTheme();
+  const notify = useNotify();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
-  const fetchVehicles = async () => {
-    const list = await Vehicles.list(true);
-    setVehicleOptions(list);
-  };
-
-  const fetchMetrics = async (nextFilters) => {
-    const filters = nextFilters || {
-      startDate,
-      endDate,
-      vehicleId: selectedVehicle?._id || undefined,
-    };
-
+  const fetchMetrics = useCallback(async (filters) => {
     setLoading(true);
-    const [rangeMetrics, historyMetrics] = await Promise.all([
-      Metrics.get(filters),
-      Metrics.get({ vehicleId: filters.vehicleId }),
-    ]);
-    setMetrics(rangeMetrics);
-    setHistoricalMetrics(historyMetrics);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchVehicles();
+    setError("");
+    try {
+      const [rangeMetrics, historyMetrics] = await Promise.all([
+        Metrics.get(filters),
+        Metrics.get({ vehicleId: filters.vehicleId }),
+      ]);
+      setMetrics(rangeMetrics);
+      setHistoricalMetrics(historyMetrics);
+    } catch (err) {
+      setError(errorMessage(err, "No se pudieron cargar las métricas."));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    fetchMetrics();
+    Vehicles.list(true)
+      .then((list) => setVehicleOptions(Array.isArray(list) ? list : []))
+      .catch((err) => notify(errorMessage(err, "No se pudo cargar la lista de vehículos."), "error"));
+    fetchMetrics({ startDate, endDate });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const resetFilters = async () => {
-    const nextStartDate = daysAgoISO(90);
-    const nextEndDate = todayISO();
+  const currentFilters = (overrides = {}) => ({
+    startDate,
+    endDate,
+    vehicleId: selectedVehicle?._id || undefined,
+    ...overrides,
+  });
 
-    setStartDate(nextStartDate);
-    setEndDate(nextEndDate);
-    setSelectedVehicle(null);
-
-    await fetchMetrics({
-      startDate: nextStartDate,
-      endDate: nextEndDate,
-      vehicleId: undefined,
-    });
+  const applyPreset = (_, key) => {
+    if (!key) return;
+    const p = PRESETS.find((x) => x.key === key);
+    const [s, e] = p.range();
+    setPreset(key);
+    setStartDate(s);
+    setEndDate(e);
+    fetchMetrics(currentFilters({ startDate: s, endDate: e }));
   };
 
-  const byVehicle = useMemo(() => {
-    if (!metrics?.perVehicle) return [];
-    return metrics.perVehicle.map((v) => ({
-      name: `${v.patente || ""} ${v.name || ""}`.trim(),
-      "Inversion (rango)": v.investedRange ?? 0,
-      Gastos: v.opExpenses ?? 0,
-      Ingresos: v.income ?? 0,
-      Utilidad: v.profit ?? 0,
-    }));
-  }, [metrics]);
+  const onVehicleChange = (_, v) => {
+    setSelectedVehicle(v);
+    fetchMetrics(currentFilters({ vehicleId: v?._id || undefined }));
+  };
 
-  const pie = useMemo(() => {
-    if (!metrics) return [];
-    return [
-      { name: "Ingresos", value: metrics.totalIngresos ?? 0 },
-      { name: "Gastos", value: metrics.totalExpenses ?? 0 },
-    ];
-  }, [metrics]);
+  const resetFilters = () => {
+    const [s, e] = PRESETS[1].range();
+    setPreset("90");
+    setStartDate(s);
+    setEndDate(e);
+    setSelectedVehicle(null);
+    fetchMetrics({ startDate: s, endDate: e });
+  };
 
-  const soldCount = useMemo(
+  const dateInvalid = startDate && endDate && startDate > endDate;
+
+  const byVehicle = useMemo(
     () =>
-      metrics?.perVehicle?.filter((vehicle) => (vehicle.income ?? 0) > 0)
-        .length ?? 0,
+      (metrics?.perVehicle || [])
+        .filter((v) => (v.investedRange ?? 0) || (v.opExpenses ?? 0) || (v.income ?? 0) || (v.profit ?? 0))
+        .map((v) => ({
+        patente: v.patente || v.name || "—",
+        name: `${v.patente || ""} ${v.name || ""}`.trim(),
+        Inversión: v.investedRange ?? 0,
+        Gastos: v.opExpenses ?? 0,
+        Ingresos: v.income ?? 0,
+        Utilidad: v.profit ?? 0,
+      })),
     [metrics]
   );
 
-  const avgTicket = useMemo(() => {
-    if (!metrics?.totalIngresos || !soldCount) return 0;
-    return metrics.totalIngresos / soldCount;
-  }, [metrics, soldCount]);
-
-  const marginPct = useMemo(() => {
-    if (!metrics?.totalIngresos) return 0;
-    return (metrics.totalProfit / metrics.totalIngresos) * 100;
-  }, [metrics]);
-
-  const roiPct = useMemo(() => {
-    if (!metrics?.totalInversionRange) return 0;
-    return (metrics.totalProfit / metrics.totalInversionRange) * 100;
-  }, [metrics]);
-
-  const filterSummary = useMemo(() => {
-    const vehicleLabel = selectedVehicle
-      ? `${selectedVehicle.patente ?? ""} ${selectedVehicle.name ?? ""}`.trim()
-      : "Todos los vehículos";
-    return `Mostrando ${formatDateLabel(startDate)} a ${formatDateLabel(
-      endDate
-    )} | ${vehicleLabel}`;
-  }, [endDate, selectedVehicle, startDate]);
-
-  const rangeCards = useMemo(
-    () => [
-      {
-        title: "Ingresos",
-        value: currency(metrics?.totalIngresos ?? 0),
-        color: "#22c55e",
-        subtitle: "Periodo filtrado",
-      },
-      {
-        title: "Gastos operativos",
-        value: currency(metrics?.totalOpExpenses ?? 0),
-        color: "#ef4444",
-        subtitle: "Solo egresos operativos del periodo",
-      },
-      {
-        title: "Inversión total",
-        value: currency(metrics?.totalInversionRange ?? 0),
-        color: "#0ea5e9",
-        subtitle: "Compra + gastos dentro del periodo",
-      },
-      {
-        title: "Utilidad",
-        value: currency(metrics?.totalProfit ?? 0),
-        color: getTone(metrics?.totalProfit ?? 0, "#f59e0b", "#ef4444"),
-        valueColor: getValueTone(metrics?.totalProfit ?? 0),
-        subtitle: "Ingresos menos costo total del periodo",
-      },
-      {
-        title: "Margen",
-        value: percent(marginPct),
-        color: getTone(marginPct, "#f97316", "#ef4444"),
-        valueColor: getValueTone(marginPct),
-        subtitle: "Rentabilidad sobre ventas",
-        helperText: "Margen = utilidad / ingresos del periodo",
-      },
-      {
-        title: "ROI del rango",
-        value: percent(roiPct),
-        color: getTone(roiPct, "#06b6d4", "#ef4444"),
-        valueColor: getValueTone(roiPct),
-        subtitle: "Retorno sobre la inversión",
-        helperText: "ROI = utilidad / inversión del periodo",
-      },
-      {
-        title: "Vehículos vendidos",
-        value: integer(soldCount),
-        color: "#14b8a6",
-        subtitle: "Unidades vendidas en el rango",
-      },
-      {
-        title: "Ticket promedio",
-        value: currency(avgTicket),
-        color: "#84cc16",
-        subtitle: "Promedio por venta cerrada",
-      },
-      {
-        title: "Días promedio venta",
-        value: `${integer(metrics?.avgDaysToSell ?? 0)} días`,
-        color: "#6366f1",
-        subtitle: "Tiempo medio entre compra y venta",
-      },
-    ],
-    [avgTicket, marginPct, metrics, roiPct, soldCount]
+  const pie = useMemo(
+    () =>
+      metrics
+        ? [
+            { name: "Ingresos", value: metrics.totalIngresos ?? 0, fill: COLORS.ingresos },
+            { name: "Gastos", value: metrics.totalExpenses ?? 0, fill: COLORS.gastos },
+          ]
+        : [],
+    [metrics]
   );
+  const pieTotal = pie.reduce((a, b) => a + b.value, 0);
 
-  const historicalCards = useMemo(
-    () => [
-      {
-        title: "Utilidad histórica",
-        value: currency(historicalMetrics?.totalProfit ?? 0),
-        color: getTone(historicalMetrics?.totalProfit ?? 0, "#a855f7", "#ef4444"),
-        valueColor: getValueTone(historicalMetrics?.totalProfit ?? 0),
-        subtitle: "Sin filtro de fecha",
-      },
-      {
-        title: "Gasto op. histórico",
-        value: currency(historicalMetrics?.totalOpExpenses ?? 0),
-        color: "#dc2626",
-        subtitle: "Acumulado operativo",
-      },
-      {
-        title: "Inversión global",
-        value: currency(historicalMetrics?.totalInversionGlobal ?? 0),
-        color: "#3b82f6",
-        subtitle: "Capital total invertido",
-      },
-    ],
-    [historicalMetrics]
+  const soldCount = useMemo(
+    () => metrics?.perVehicle?.filter((v) => (v.income ?? 0) > 0).length ?? 0,
+    [metrics]
   );
+  const avgTicket = metrics?.totalIngresos && soldCount ? metrics.totalIngresos / soldCount : 0;
+  const marginPct = metrics?.totalIngresos ? (metrics.totalProfit / metrics.totalIngresos) * 100 : 0;
+  const roiPct = metrics?.totalInversionRange ? (metrics.totalProfit / metrics.totalInversionRange) * 100 : 0;
+  const profit = metrics?.totalProfit ?? 0;
 
-  const barHeight = isMobile ? 340 : 392;
-  const pieHeight = isMobile ? 320 : 372;
-  const barMargin = isMobile
-    ? { top: 8, right: 8, bottom: 48, left: 0 }
-    : { top: 16, right: 16, bottom: 18, left: 0 };
+  const primaryCards = [
+    {
+      title: "Ingresos",
+      value: currency(metrics?.totalIngresos),
+      color: COLORS.ingresos,
+      icon: <PaymentsRoundedIcon />,
+      subtitle: `${integer(soldCount)} venta${soldCount === 1 ? "" : "s"} en el período`,
+    },
+    {
+      title: "Utilidad",
+      value: currency(profit),
+      color: tone(profit, COLORS.utilidad),
+      valueColor: valueTone(profit),
+      icon: <TrendingUpRoundedIcon />,
+      subtitle: "Ingresos − costo total",
+    },
+    {
+      title: "Margen",
+      value: metrics?.totalIngresos ? percent(marginPct) : "—",
+      color: tone(marginPct, "#F97316"),
+      valueColor: valueTone(marginPct),
+      icon: <PercentRoundedIcon />,
+      helperText: "Margen = utilidad / ingresos del período",
+      subtitle: "Sobre ventas",
+    },
+    {
+      title: "ROI",
+      value: metrics?.totalInversionRange ? percent(roiPct) : "—",
+      color: tone(roiPct, "#06B6D4"),
+      valueColor: valueTone(roiPct),
+      icon: <ShowChartRoundedIcon />,
+      helperText: "ROI = utilidad / inversión del período",
+      subtitle: "Retorno sobre inversión",
+    },
+  ];
 
-  const shorten = (s = "", max = 14) =>
-    s.length <= max ? s : `${s.slice(0, max - 1).trim()}...`;
+  const secondaryCards = [
+    {
+      title: "Gastos operativos",
+      value: currency(metrics?.totalOpExpenses),
+      color: COLORS.gastos,
+      icon: <ReceiptLongRoundedIcon />,
+    },
+    {
+      title: "Inversión del período",
+      value: currency(metrics?.totalInversionRange),
+      color: COLORS.inversion,
+      icon: <AccountBalanceWalletRoundedIcon />,
+      helperText: "Compras + gastos registrados dentro del período",
+    },
+    {
+      title: "Ticket promedio",
+      value: soldCount ? currency(avgTicket) : "—",
+      color: "#84CC16",
+      icon: <SellRoundedIcon />,
+    },
+    {
+      title: "Días promedio de venta",
+      value: metrics?.avgDaysToSell ? `${integer(metrics.avgDaysToSell)} días` : "—",
+      color: "#6366F1",
+      icon: <ScheduleRoundedIcon />,
+      helperText: "Tiempo medio entre compra y venta",
+    },
+  ];
 
-  const xTickProps = {
-    fontSize: isMobile ? 10 : 12,
-    fill: theme.palette.text.secondary,
-  };
-  const yTickProps = {
-    fontSize: isMobile ? 10 : 12,
-    fill: theme.palette.text.secondary,
-  };
+  const historicalCards = [
+    {
+      title: "Utilidad histórica",
+      value: currency(historicalMetrics?.totalProfit),
+      color: tone(historicalMetrics?.totalProfit ?? 0, "#A855F7"),
+      valueColor: valueTone(historicalMetrics?.totalProfit ?? 0),
+      icon: <TrendingUpRoundedIcon />,
+    },
+    {
+      title: "Gasto operativo histórico",
+      value: currency(historicalMetrics?.totalOpExpenses),
+      color: "#DC2626",
+      icon: <ReceiptLongRoundedIcon />,
+    },
+    {
+      title: "Inversión global",
+      value: currency(historicalMetrics?.totalInversionGlobal),
+      color: COLORS.inversion,
+      icon: <DirectionsCarRoundedIcon />,
+    },
+  ];
 
-  const chartMinWidth = Math.max(360, byVehicle.length * 120);
+  const barHeight = isMobile ? 320 : 380;
+  const chartMinWidth = Math.max(320, byVehicle.length * 90);
+  const tick = { fontSize: isMobile ? 10 : 12, fill: theme.palette.text.secondary };
+  const shorten = (s = "", max = 14) => (s.length <= max ? s : `${s.slice(0, max - 1).trim()}…`);
 
-  const COLORS = ["#22C55E", "#EF4444", "#3B82F6", "#F59E0B", "#8B5CF6", "#06B6D4"];
-
-  const primaryActions = (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ width: "100%" }}>
-      <Button
-        variant="contained"
-        onClick={() =>
-          fetchMetrics({
-            startDate,
-            endDate,
-            vehicleId: selectedVehicle?._id || undefined,
-          })
-        }
-        sx={{ width: { xs: "100%", sm: "auto" } }}
-      >
-        Aplicar filtros
-      </Button>
-      <Button
-        variant="outlined"
-        onClick={resetFilters}
-        sx={{ width: { xs: "100%", sm: "auto" } }}
-      >
-        Limpiar
-      </Button>
-    </Stack>
-  );
+  const renderCards = (cards, cols, emphasis = false) =>
+    loading
+      ? cards.map((c) => (
+          <Grid item {...cols} key={`sk-${c.title}`}>
+            <KpiSkeleton />
+          </Grid>
+        ))
+      : cards.map((c) => (
+          <Grid item {...cols} key={c.title}>
+            <KpiCard {...c} emphasis={emphasis} />
+          </Grid>
+        ));
 
   return (
     <Box sx={{ width: "100%", minWidth: 0 }}>
       <PageHeader
         eyebrow="Visión general"
         title="Dashboard financiero"
-        description="Monitorea resultados del período, contrasta el histórico y revisa el desempeño por vehículo desde una sola vista."
-        chip="Actualizado con filtros"
+        description="Resultados del período, comparación con el histórico y desempeño por vehículo."
       />
 
+      {/* Filtros */}
       <Paper sx={{ p: { xs: 2, md: 2.5 }, mb: 3, borderRadius: 3 }}>
         <Stack spacing={2}>
           <Stack
-            direction={{ xs: "column", lg: "row" }}
-            spacing={2}
+            direction={{ xs: "column", md: "row" }}
+            spacing={1.5}
             justifyContent="space-between"
-            alignItems={{ xs: "flex-start", lg: "center" }}
+            alignItems={{ xs: "stretch", md: "center" }}
           >
-            <Box>
-              <Typography variant="h6">Filtros de análisis</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Acota el período y, si hace falta, revisa una unidad específica.
-              </Typography>
-            </Box>
-            {primaryActions}
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={preset}
+              onChange={applyPreset}
+              sx={{
+                width: { xs: "100%", md: "auto" },
+                "& .MuiToggleButton-root": {
+                  flex: { xs: 1, md: "initial" },
+                  px: { xs: 0.5, sm: 1.75 },
+                  textTransform: "none",
+                  fontWeight: 700,
+                  whiteSpace: "nowrap",
+                  fontSize: { xs: "0.78rem", sm: "0.85rem" },
+                },
+              }}
+            >
+              {PRESETS.map((p) => (
+                <ToggleButton key={p.key} value={p.key}>
+                  {p.label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+
+            <Button
+              variant="text"
+              startIcon={<RefreshRoundedIcon />}
+              onClick={resetFilters}
+              disabled={loading}
+              sx={{ alignSelf: { xs: "flex-start", md: "center" } }}
+            >
+              Restablecer
+            </Button>
           </Stack>
 
-          <Grid container spacing={1.5}>
-            <Grid item xs={12} md={4}>
+          <Grid container spacing={1.5} alignItems="flex-start">
+            <Grid item xs={6} md={3}>
               <TextField
                 type="date"
                 label="Desde"
                 InputLabelProps={{ shrink: true }}
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setPreset(null);
+                }}
+                error={!!dateInvalid}
                 fullWidth
               />
             </Grid>
-            <Grid item xs={12} md={4}>
+            <Grid item xs={6} md={3}>
               <TextField
                 type="date"
                 label="Hasta"
                 InputLabelProps={{ shrink: true }}
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setPreset(null);
+                }}
+                error={!!dateInvalid}
+                helperText={dateInvalid ? "Debe ser posterior a 'Desde'" : null}
                 fullWidth
               />
             </Grid>
@@ -397,123 +443,100 @@ export default function DashboardPage() {
               <Autocomplete
                 options={vehicleOptions}
                 value={selectedVehicle}
-                onChange={(_, v) => setSelectedVehicle(v)}
+                onChange={onVehicleChange}
                 getOptionKey={(o) => o._id}
-                getOptionLabel={(o) =>
-                  o ? `${o.patente ?? ""} ${o.name ?? ""}`.trim() : ""
-                }
+                isOptionEqualToValue={(o, v) => o._id === v._id}
+                getOptionLabel={(o) => (o ? `${o.patente ?? ""} ${o.name ?? ""}`.trim() : "")}
                 renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Vehículo"
-                    placeholder="Escribe para filtrar"
-                    fullWidth
-                  />
+                  <TextField {...params} label="Vehículo" placeholder="Todos los vehículos" fullWidth />
                 )}
+                noOptionsText="Sin coincidencias"
                 clearOnEscape
-                sx={{ width: "100%" }}
               />
             </Grid>
+            <Grid item xs={12} md={2}>
+              <Button
+                variant="contained"
+                fullWidth
+                disabled={loading || !!dateInvalid}
+                onClick={() => fetchMetrics(currentFilters())}
+                sx={{ minHeight: 42 }}
+              >
+                {loading ? "Cargando…" : "Aplicar fechas"}
+              </Button>
+            </Grid>
           </Grid>
-
-          <Alert severity="info" variant="outlined" sx={{ overflowWrap: "anywhere" }}>
-            {filterSummary}
-          </Alert>
         </Stack>
       </Paper>
 
+      {error ? (
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => fetchMetrics(currentFilters())}>
+              Reintentar
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      ) : null}
+
+      {/* Período */}
       <SectionHeader
-        title="Período"
-        subtitle="Indicadores del rango aplicado para entender resultado, rentabilidad y velocidad de venta."
-        chipLabel="Rango activo"
+        icon={<ShowChartRoundedIcon />}
+        title="Resultados del período"
+        chipLabel={selectedVehicle ? selectedVehicle.patente : "Todos los vehículos"}
         chipColor="primary"
       />
-
-      <Grid container spacing={1.75} sx={{ mb: 3 }}>
-        {loading
-          ? Array.from({ length: 9 }).map((_, index) => (
-              <Grid item xs={12} sm={6} md={4} xl={3} key={`range-skeleton-${index}`}>
-                <KpiSkeleton />
-              </Grid>
-            ))
-          : rangeCards.map((card) => (
-              <Grid item xs={12} sm={6} md={4} xl={3} key={card.title}>
-                <KpiCard {...card} />
-              </Grid>
-            ))}
+      <Grid container spacing={1.75} sx={{ mb: 1.75 }}>
+        {renderCards(primaryCards, { xs: 6, lg: 3 }, true)}
+      </Grid>
+      <Grid container spacing={1.75} sx={{ mb: 3.5 }}>
+        {renderCards(secondaryCards, { xs: 6, lg: 3 })}
       </Grid>
 
-      <SectionHeader
-        title="Histórico"
-        subtitle="Acumulado sin filtro de fechas para comparar el período actual contra el total del negocio."
-        chipLabel="Sin fecha"
-        chipColor="secondary"
-      />
-
-      <Grid container spacing={1.75} sx={{ mb: 3 }}>
-        {loading
-          ? Array.from({ length: 3 }).map((_, index) => (
-              <Grid item xs={12} sm={6} md={4} key={`history-skeleton-${index}`}>
-                <KpiSkeleton />
-              </Grid>
-            ))
-          : historicalCards.map((card) => (
-              <Grid item xs={12} sm={6} md={4} key={card.title}>
-                <KpiCard {...card} />
-              </Grid>
-            ))}
-      </Grid>
-
-      <Grid container spacing={2}>
+      {/* Gráficos */}
+      <Grid container spacing={2} sx={{ mb: 3.5 }}>
         <Grid item xs={12} xl={8}>
           <Paper sx={{ p: { xs: 1.5, sm: 2, md: 2.5 }, height: "100%", borderRadius: 3 }}>
-            <SectionHeader
-              title="Comparativa por vehículo"
-              subtitle="Lectura compacta de inversión, gasto, ingreso y utilidad por unidad."
-            />
-
-            <Box
-              sx={{
-                width: "100%",
-                overflowX: { xs: "auto", md: "visible" },
-                overflowY: "hidden",
-                WebkitOverflowScrolling: "touch",
-                borderRadius: 2,
-              }}
-            >
-              <Box
-                sx={{
-                  width: { xs: Math.max(300, chartMinWidth), md: "100%" },
-                  height: barHeight,
-                }}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={byVehicle}
-                    margin={barMargin}
-                    barCategoryGap={isMobile ? "18%" : "12%"}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke={alpha(theme.palette.text.primary, 0.12)} />
-                    <XAxis
-                      dataKey="name"
-                      tick={xTickProps}
-                      tickLine={false}
-                      axisLine={false}
-                      interval={0}
-                      angle={isMobile ? -30 : 0}
-                      textAnchor={isMobile ? "end" : "middle"}
-                      height={isMobile ? 44 : 24}
-                      tickFormatter={(v) => shorten(String(v), isMobile ? 14 : 24)}
-                    />
-                    <YAxis tick={yTickProps} width={isMobile ? 48 : 56} tickLine={false} axisLine={false} />
-                    <Tooltip formatter={(v, k) => [currency(v), k]} />
-                    <Legend wrapperStyle={{ fontSize: isMobile ? 11 : 12, paddingTop: 18 }} />
-                    <Bar dataKey="Inversion (rango)" fill="#3B82F6" radius={[5, 5, 0, 0]} maxBarSize={isMobile ? 30 : 38} />
-                    <Bar dataKey="Gastos" fill="#EF4444" radius={[5, 5, 0, 0]} maxBarSize={isMobile ? 30 : 38} />
-                    <Bar dataKey="Ingresos" fill="#22C55E" radius={[5, 5, 0, 0]} maxBarSize={isMobile ? 30 : 38} />
-                    <Bar dataKey="Utilidad" fill="#F59E0B" radius={[5, 5, 0, 0]} maxBarSize={isMobile ? 30 : 38} />
-                  </BarChart>
-                </ResponsiveContainer>
+            <SectionHeader title="Comparativa por vehículo" subtitle="Unidades con movimiento en el período." />
+            <Box sx={{ width: "100%", overflowX: { xs: "auto", md: "visible" }, overflowY: "hidden" }}>
+              <Box sx={{ minWidth: { xs: chartMinWidth, md: 0 }, width: "100%", height: barHeight }}>
+                {loading ? (
+                  <Skeleton variant="rounded" width="100%" height="100%" />
+                ) : byVehicle.length === 0 ? (
+                  <EmptyChart />
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={byVehicle}
+                      margin={isMobile ? { top: 8, right: 8, bottom: 8, left: 0 } : { top: 16, right: 16, bottom: 8, left: 8 }}
+                      barCategoryGap={isMobile ? "18%" : "14%"}
+                    >
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" stroke={alpha(theme.palette.text.primary, 0.1)} />
+                      <XAxis
+                        dataKey="patente"
+                        tick={tick}
+                        tickLine={false}
+                        axisLine={false}
+                        interval={0}
+                        angle={0}
+                        textAnchor="middle"
+                        height={28}
+                        tickFormatter={(v) => shorten(String(v), 10)}
+                      />
+                      <YAxis tick={tick} width={isMobile ? 62 : 76} tickLine={false} axisLine={false} tickFormatter={compactCurrency} />
+                      <Tooltip content={<ChartTooltip />} cursor={{ fill: alpha(theme.palette.primary.main, 0.06) }} />
+                      <Legend iconType="circle" wrapperStyle={{ fontSize: isMobile ? 11 : 12, paddingTop: 12 }} />
+                      <Bar dataKey="Inversión" fill={COLORS.inversion} radius={[5, 5, 0, 0]} maxBarSize={36} />
+                      <Bar dataKey="Gastos" fill={COLORS.gastos} radius={[5, 5, 0, 0]} maxBarSize={36} />
+                      <Bar dataKey="Ingresos" fill={COLORS.ingresos} radius={[5, 5, 0, 0]} maxBarSize={36} />
+                      <Bar dataKey="Utilidad" fill={COLORS.utilidad} radius={[5, 5, 0, 0]} maxBarSize={36} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </Box>
             </Box>
           </Paper>
@@ -521,33 +544,70 @@ export default function DashboardPage() {
 
         <Grid item xs={12} xl={4}>
           <Paper sx={{ p: { xs: 1.5, sm: 2, md: 2.5 }, height: "100%", borderRadius: 3 }}>
-            <SectionHeader
-              title="Ingresos vs gastos"
-              subtitle="Proporción visual del resultado del período."
-            />
-
-            <Box sx={{ height: pieHeight }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pie}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={isMobile ? 68 : 82}
-                    outerRadius={isMobile ? 108 : 122}
-                    label={!isMobile}
+            <SectionHeader title="Ingresos vs gastos" subtitle="Proporción del período." />
+            <Box sx={{ height: isMobile ? 280 : 320, position: "relative" }}>
+              {loading ? (
+                <Skeleton variant="circular" width={220} height={220} sx={{ mx: "auto", mt: 3 }} />
+              ) : pieTotal === 0 ? (
+                <EmptyChart />
+              ) : (
+                <>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={pie} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="88%" paddingAngle={2} stroke="none">
+                        {pie.map((p) => (
+                          <Cell key={p.name} fill={p.fill} />
+                        ))}
+                      </Pie>
+                      <Tooltip content={<ChartTooltip />} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <Stack
+                    alignItems="center"
+                    justifyContent="center"
+                    sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}
                   >
-                    {pie.map((_, i) => (
-                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(v) => currency(v)} />
-                  {!isMobile && <Legend />}
-                </PieChart>
-              </ResponsiveContainer>
+                    <Typography variant="caption" color="text.secondary">
+                      Resultado
+                    </Typography>
+                    <Typography variant="h6" fontWeight={800} color={valueTone(profit)}>
+                      {compactCurrency(profit)}
+                    </Typography>
+                  </Stack>
+                </>
+              )}
             </Box>
+            {!loading && pieTotal > 0 ? (
+              <Stack direction="row" spacing={2} justifyContent="center" sx={{ mt: 1 }}>
+                {pie.map((p) => (
+                  <Stack key={p.name} alignItems="center">
+                    <Stack direction="row" spacing={0.75} alignItems="center">
+                      <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: p.fill }} />
+                      <Typography variant="caption" color="text.secondary">
+                        {p.name}
+                      </Typography>
+                    </Stack>
+                    <Typography variant="body2" fontWeight={700}>
+                      {currency(p.value)}
+                    </Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            ) : null}
           </Paper>
         </Grid>
+      </Grid>
+
+      {/* Histórico */}
+      <SectionHeader
+        icon={<HistoryRoundedIcon />}
+        title="Histórico acumulado"
+        subtitle="Total del negocio, sin filtro de fechas."
+        chipLabel="Sin fecha"
+        chipColor="secondary"
+      />
+      <Grid container spacing={1.75}>
+        {renderCards(historicalCards, { xs: 12, sm: 6, md: 4 })}
       </Grid>
     </Box>
   );

@@ -5,6 +5,7 @@ import { CssBaseline, ThemeProvider } from "@mui/material";
 import App from "./App.jsx";
 import "./App.css";
 import { ColorModeContext, useColorMode } from "./theme.js";
+import { NotifyProvider } from "./components/Notify.jsx";
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -23,9 +24,11 @@ function Root() {
     <ColorModeContext.Provider value={ctx}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <NotifyProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </NotifyProvider>
       </ThemeProvider>
     </ColorModeContext.Provider>
   );
