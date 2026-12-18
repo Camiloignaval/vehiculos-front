@@ -16,8 +16,8 @@ import DashboardIcon from "@mui/icons-material/SpaceDashboardRounded";
 import BuildCircleIcon from "@mui/icons-material/BuildCircleRounded";
 import DirectionsCarFilledRoundedIcon from "@mui/icons-material/DirectionsCarFilledRounded";
 import { useLocation, useNavigate } from "react-router-dom";
-import logoAzul from "../assets/brand/logoAzul.png";
-import logoBlanco from "../assets/brand/logoBlanco.png";
+import logoAzul from "../assets/brand/iconAzul-sm.png";
+import logoBlanco from "../assets/brand/iconBlanco-sm.png";
 
 export default function SidebarNav({ mobileOpen, onClose, drawerWidth = 272 }) {
   const { pathname } = useLocation();

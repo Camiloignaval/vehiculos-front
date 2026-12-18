@@ -22,7 +22,7 @@ import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { Auth } from "../api.js";
 import { useNavigate } from "react-router-dom";
-import logoBlanco from "../assets/brand/logoBlanco.png";
+import logoBlanco from "../assets/brand/iconBlanco-sm.png";
 
 const HERO_IMAGE =
   "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=2200&q=90";
@@ -220,7 +220,9 @@ function HeroFeature({ icon, title, description }) {
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(() => localStorage.getItem("remembered-user") || "");
+  const [remember, setRemember] = useState(() => !!localStorage.getItem("remembered-user"));
+  const [showHelp, setShowHelp] = useState(false);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
@@ -234,6 +236,8 @@ export default function LoginPage() {
     try {
       const { token } = await Auth.login({ username, password });
       localStorage.setItem("token", token);
+      if (remember) localStorage.setItem("remembered-user", username.trim());
+      else localStorage.removeItem("remembered-user");
       navigate("/dashboard");
     } catch (error) {
       setErr(error?.response?.data?.error || "Credenciales invalidas");
@@ -608,6 +612,8 @@ export default function LoginPage() {
                       control={
                         <Checkbox
                           size="small"
+                          checked={remember}
+                          onChange={(e) => setRemember(e.target.checked)}
                           sx={{
                             color: "rgba(255,255,255,0.42)",
                             p: 0.45,
@@ -624,14 +630,16 @@ export default function LoginPage() {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          Recordarme
+                          Recordar usuario
                         </Typography>
                       }
                       sx={{ m: 0, minWidth: 0 }}
                     />
 
                     <Link
-                      href="#"
+                      component="button"
+                      type="button"
+                      onClick={() => setShowHelp((v) => !v)}
                       underline="hover"
                       sx={{
                         color: COLORS.accent,
@@ -644,6 +652,12 @@ export default function LoginPage() {
                       ¿Olvidaste tu contraseña?
                     </Link>
                   </Stack>
+
+                  {showHelp ? (
+                    <Alert severity="info" variant="outlined" onClose={() => setShowHelp(false)}>
+                      Pide a un administrador que restablezca tu contraseña.
+                    </Alert>
+                  ) : null}
 
                   {err ? (
                     <Alert

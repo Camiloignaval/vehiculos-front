@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useMemo, useState } from "react";
 import {
   AppBar,
   Avatar,
@@ -19,8 +19,8 @@ import { useNavigate, Outlet } from "react-router-dom";
 import { alpha, useTheme } from "@mui/material/styles";
 import { ColorModeContext } from "../theme.js";
 import SidebarNav from "./SidebarNav.jsx";
-import iconAzul from "../assets/brand/iconAzul.png";
-import iconBlanco from "../assets/brand/iconBlanco.png";
+import iconAzul from "../assets/brand/iconAzul-sm.png";
+import iconBlanco from "../assets/brand/iconBlanco-sm.png";
 import { usePwaInstall } from "../hooks/usePwaInstall.js";
 
 const drawerWidth = 272;
@@ -39,6 +39,16 @@ export default function Layout() {
 
   const handleDrawerToggle = () => setMobileOpen((prev) => !prev);
   const navLogoSrc = mode === "dark" ? iconBlanco : iconAzul;
+  const username = useMemo(() => {
+    try {
+      const payload = localStorage.getItem("token")?.split(".")[1];
+      if (!payload) return "";
+      const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+      return JSON.parse(json).username || "";
+    } catch {
+      return "";
+    }
+  }, []);
 
   return (
     <Box
@@ -142,18 +152,20 @@ export default function Layout() {
               </IconButton>
             </Tooltip>
 
-            <Avatar
-              sx={{
-                ml: 0.5,
-                width: 34,
-                height: 34,
-                bgcolor: "primary.main",
-                fontSize: 14,
-                fontWeight: 700,
-              }}
-            >
-              V
-            </Avatar>
+            <Tooltip title={username ? `Sesión: ${username}` : "Sesión activa"}>
+              <Avatar
+                sx={{
+                  ml: 0.5,
+                  width: 34,
+                  height: 34,
+                  bgcolor: "primary.main",
+                  fontSize: 14,
+                  fontWeight: 700,
+                }}
+              >
+                {(username || "U").charAt(0).toUpperCase()}
+              </Avatar>
+            </Tooltip>
           </Stack>
         </Toolbar>
       </AppBar>
